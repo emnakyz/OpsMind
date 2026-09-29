@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpsMind.BuildingBlocks/OpsMind.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/OpsMind.Modules.Identity/OpsMind.Modules.Identity.csproj" />
+    <Project Path="src/Modules/OpsMind.Modules.Tenancy/OpsMind.Modules.Tenancy.csproj" />
+  </Folder>
+</Solution>

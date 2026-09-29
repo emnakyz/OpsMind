@@ -1,0 +1,27 @@
+# Normalize line endings for all text files detected by Git
+* text=auto
+
+# Files consumed by Linux containers and CI runners must stay LF
+*.sh        text eol=lf
+*.ps1       text eol=lf
+Dockerfile* text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+
+# Windows batch files need CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.pdf   binary
+*.docx  binary
+*.pptx  binary
+*.xlsx  binary
+*.zip   binary
+*.woff  binary
+*.woff2 binary

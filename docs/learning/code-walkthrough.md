@@ -1,0 +1,77 @@
+# Kod Rehberi (Code Walkthrough)
+
+Bu dosya, her adımdan sonra önemli sınıfların, framework kullanımlarının ve mimari kararların
+Türkçe açıklamasıyla güncellenir.
+
+## Kayıt şablonu
+
+### Adım X.Y — Kısa ad
+- **Amaç:**
+- **Önemli dosyalar:**
+- **Kod akışı:**
+- **Framework / paket kullanımı:**
+- **Mimari karar ve gerekçe:** (varsa ilgili ADR)
+- **Mülakatta savunulabilecek noktalar:**
+- **Bilinen sınırlar:**
+
+## Kayıtlar
+Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini kurdu.
+
+### Adım 0.2c — Solution iskeleti
+- **Amaç:** SDK sürümü sabit, ortak build kuralları tek yerde, içinde yalnızca üç boş proje olan
+  derlenebilir bir solution.
+- **Önemli dosyalar:** `global.json`, `OpsMind.slnx`, `Directory.Build.props`,
+  `Directory.Packages.props`, `.editorconfig`, `src/OpsMind.BuildingBlocks`,
+  `src/Modules/OpsMind.Modules.Identity`, `src/Modules/OpsMind.Modules.Tenancy`.
+- **Kod akışı:**
+  - `global.json` SDK'yı `10.0.401`'e sabitler (`latestPatch`: yalnızca aynı bant içindeki yamalar).
+  - MSBuild, her `.csproj` için üst klasörlere doğru `Directory.Build.props` ve
+    `Directory.Packages.props` dosyalarını otomatik bulur. Böylece `net10.0`, C# 14,
+    nullable, implicit using ve `TreatWarningsAsErrors` tüm projelere tek yerden uygulanır.
+  - `EnforceCodeStyleInBuild`, `.editorconfig` içindeki stil kurallarını (`IDE...` uyarıları)
+    IDE yerine build sırasında da çalıştırır. Kurallar `warning` seviyesinde olduğu için
+    `TreatWarningsAsErrors` ile build'i kırar.
+  - Identity ve Tenancy yalnızca `BuildingBlocks`'a referans verir, birbirlerine vermez.
+- **Framework / paket kullanımı:**
+  - Paket yok. `.csproj` dosyaları elle yazıldı (`dotnet new classlib` `Class1.cs` üretirdi).
+  - Kaynak dosyası olmayan projeler de derlenir: MSBuild `obj/` altında `AssemblyInfo.cs`,
+    `AssemblyAttributes.cs` ve (`ImplicitUsings` açık olduğu için) `GlobalUsings.g.cs` üretir
+    (build çıktısında doğrulandı).
+  - Merkezi paket yönetimi açık: paket sürümleri yalnızca `Directory.Packages.props` içinde
+    `PackageVersion` ile tutulacak, `.csproj` dosyalarında `PackageReference` sürümsüz olacak.
+- **Mimari karar ve gerekçe:** Modül başına tek proje. Sınırlar `internal` ve architecture test
+  (0.3) ile korunacak. Modül sayısı ihtiyaç oldukça artacak.
+- **Mülakatta savunulabilecek noktalar:**
+  - Ayarlar kökte tek yerde; yeni proje eklemek build kurallarını otomatik miras alır.
+  - `TreatWarningsAsErrors` ve stil kuralları kod artmadan açıldı; sonradan açmanın toplu
+    düzeltme maliyeti yok.
+  - `global.json` ile SDK sabit: aynı kaynak farklı makinelerde ve CI'da aynı derleyiciyle derlenir.
+- **Bilinen sınırlar:**
+  - Henüz `.cs` dosyası olmadığı için `TreatWarningsAsErrors` ve `.editorconfig` kuralları
+    fiilen sınanmadı; ilk kod geldiğinde devreye girecekler.
+  - Restore harici kaynağa bağlanmadan doğrulandı (tek kaynak boş yerel klasör). Paket eklenince
+    bu garanti geçerli olmayacak.
+
+### Adım 0.2a — Git başlatma
+- **Amaç:** Secret ve geliştirme çıktıları en baştan izlenmeyen, `main` branch'li boş bir repository.
+- **Önemli dosyalar:** `.gitignore`, `.gitattributes`, `.git/`.
+- **Kod akışı:** Kod yok. `.gitignore` neyin izleneceğini, `.gitattributes` satır sonu ve binary
+  davranışını belirler. Commit henüz atılmadı.
+- **Araç kullanımı:**
+  - `dotnet new gitignore`, .NET SDK'nın yerleşik şablonudur. Ağ veya .NET 10 SDK gerektirmez
+    (SDK 9.0.318 ile çalıştı). Önce `--dry-run` ile hedef dosya ve üzerine yazma riski kontrol edildi.
+  - Şablon üzerine yalnızca eksik proje kalıpları eklendi: `.env.*` (`.env.example` hariç),
+    `appsettings.*.Local.json`, `secrets.json`, `*.p12`, `*.pem`, `*.key`, `*.snk`, frontend/test
+    çıktıları, Docker volume verisi, `*.gguf`, Claude Code yerel dosyaları.
+  - Şablonda hazır gelenler tekrar edilmedi: `.env`, `*.user`, `bin/obj`, `node_modules/`, `*.pfx`,
+    `.vscode/*` (istisnalarıyla), IDE ve işletim sistemi dosyaları.
+- **Mimari karar ve gerekçe:**
+  - `.gitattributes` içinde `.sh`, `.ps1`, `Dockerfile*`, `.yml`, `.yaml` için `eol=lf`.
+    Sistem seviyesinde `core.autocrlf=true` olduğundan bu dosyalar Windows'ta CRLF'e düşer;
+    Linux container ve CI'da script ve YAML bozulur. `.ps1` için LF gerekçesi: PowerShell betikleri
+    ileride Linux CI ortamında çalışabilir; PowerShell LF'i sorunsuz okur.
+  - `.sln` için CRLF zorlanmadı, çünkü `.slnx` (XML) kullanılacak.
+- **Mülakatta savunulabilecek noktalar:** Secret'ın commit'e girmemesi için ignore kuralları ilk
+  commit'ten önce kuruldu ve `git check-ignore` ile pozitif ve negatif örneklerle test edildi.
+- **Bilinen sınırlar:** `.gitignore`, secret'ı içerik olarak taramaz; yalnızca yol kalıplarına bakar.
+  Commit öncesi diff incelemesi (`CLAUDE.md` Secret yönetimi) gereklidir.
