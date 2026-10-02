@@ -6,4 +6,7 @@
     <Project Path="src/Modules/OpsMind.Modules.Identity/OpsMind.Modules.Identity.csproj" />
     <Project Path="src/Modules/OpsMind.Modules.Tenancy/OpsMind.Modules.Tenancy.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpsMind.ArchitectureTests/OpsMind.ArchitectureTests.csproj" />
+  </Folder>
 </Solution>

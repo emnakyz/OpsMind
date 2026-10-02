@@ -10,14 +10,20 @@
 - **0.2b** .NET 10 SDK kurulumu: kullanıcı kurdu, salt okunur doğrulama yapıldı (tamamlandı)
 - **0.2c** Solution iskeleti: `OpsMind.slnx`, `global.json`, ortak build dosyaları, 3 boş proje (tamamlandı)
 - **0.2d** İlk yerel commit: repository-local noreply kimliği ayarlandı, 15 dosya tek commit'te toplandı
-  (`chore: initialize OpsMind solution foundation`). Henüz push edilmedi, remote yok (tamamlandı)
+  (`chore: initialize OpsMind solution foundation`) (tamamlandı)
 - **0.2e** İlk commit temizliği: commit mesajındaki `Co-Authored-By` satırı kaldırıldı ve bu doküman
   güncellemeleri, ikinci commit oluşturulmadan root commit `--amend` ile birleştirildi (tamamlandı)
+- **0.2f** GitHub remote ve ilk push: `origin` = `https://github.com/emnakyz/OpsMind.git` (Private),
+  `main` → `origin/main` takibi, 1 commit gönderildi (tamamlandı)
+- **0.3** Architecture test: `tests/OpsMind.ArchitectureTests` (xunit.v3 + ArchUnitNET), NuGet Audit
+  politikası, MTP runner, assembly marker sınıfları. Restore/build/test başarılı: 6 test, 6 başarılı.
+  Düzeltme sonrası Debug ve Release'te 6/6 test başarılı, iki build 0 uyarı/0 hata.
+  Henüz commit edilmedi (kullanıcı onayı bekleniyor)
 
 ## Sıradaki adım
-Henüz sunulmadı. Aday: **0.3 — Architecture test (modül sınırları)**. Bu adım ilk paketleri
-(xUnit, mimari test kütüphanesi) getireceği için paket ve `WarningsNotAsErrors` kararları
-ayrıca sorulacak. Her adım kendi `DEVAM`'ını ister.
+Henüz sunulmadı. Önce 0.3 değişikliklerinin commit onayı. Ardından kullanıcı, ürün yönü kararlarını
+(aşağıda "Açık konular") ayrı bir **ürün mimarisi / yol haritası** adımında ele alacak; 0.4 (API host,
+Serilog, health) bu adımdan sonra planlanır. Her adım kendi `DEVAM`'ını ister.
 
 ## Alınan kararlar
 | Konu | Karar |
@@ -49,6 +55,12 @@ ayrıca sorulacak. Her adım kendi `DEVAM`'ını ister.
 | Proje düzeni | `src/OpsMind.BuildingBlocks/`, `src/Modules/OpsMind.Modules.Identity/`, `src/Modules/OpsMind.Modules.Tenancy/`. Identity ve Tenancy yalnızca BuildingBlocks'a referans verir; birbirlerine vermez |
 | Git kimliği | Global Git ayarları (`~/.gitconfig`) değiştirilmedi. Bu repository için repository-local kimlik tanımlandı: `Emin Akyüz` / `85074556+emnakyz@users.noreply.github.com` (GitHub `noreply` adresi seçildi; kişisel e-posta commit'lere yazılmaz). Commit author ve committer yalnızca bu kimliktir |
 | Commit trailer'ları | Açık onay olmadıkça commit mesajlarına AI veya başka kişi adına `Co-Authored-By`, `Signed-off-by` ya da başka trailer eklenmez. Commit mesajı tek satırdır (Conventional Commits) |
+| Test yığını (0.3) | `xunit.v3` 4.0.1 (Microsoft.Testing.Platform v2) ve `TngTech.ArchUnitNET.xUnitV3` 0.13.4. Hepsi stable, deprecated değil, güvenlik kaydı yok (NuGet metadata ve vulnerability DB ile doğrulandı). `xunit` v2 deprecated olduğu için seçilmedi. VSTest paketleri (`xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`) kullanılmıyor |
+| Test runner | `global.json` içinde `"test": { "runner": "Microsoft.Testing.Platform" }`. MTP modunda tüm test projeleri MTP kullanmalı |
+| NuGet Audit | `Directory.Build.props`: `NuGetAudit=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=low`. `TreatWarningsAsErrors` ile `NU1900`–`NU1905` hata olur (fail-closed). Bu kodlar `NoWarn`/`WarningsNotAsErrors`/`NuGetAuditSuppress` ile bastırılmaz; gerekirse ADR ve kullanıcı onayı |
+| Assembly marker | Her üretim projesinde (`src/OpsMind.BuildingBlocks`, `src/Modules/OpsMind.Modules.Identity`, `src/Modules/OpsMind.Modules.Tenancy`) kendi namespace'i altında boş `public static class AssemblyMarker;` (`AssemblyMarker.cs`). `InternalsVisibleTo` kullanılmaz; üretim `.csproj` dosyalarında test projesine özel ayar yoktur. Testler assembly'leri bu public marker türleri üzerinden yükler; boş assembly'de tip bulunmasını sağlar |
+| Mimari kurallar (0.3) | 6 test = 6 kural: BuildingBlocks→Modules yok; Identity→Tenancy yok; Tenancy→Identity yok; döngü yok (assembly referans grafiği üzerinde DFS); modüller yalnızca BuildingBlocks'a bağlı; testler sahte biçimde başarılı olamaz (assembly kümesi solution ile eşit, her assembly tip içerir, kural motoru ihlali bulur ve boş seçimde başarısız olur, DFS sentetik döngüyü bulur). Her kural iki bağımsız katmanda doğrulanır: (1) referans grafiği (csproj ProjectReference + assembly metadata), (2) ArchUnitNET kalıtım/arayüz kuralı `NotBeAssignableTo` |
+| Debug ve Release | Architecture testleri Debug ve Release'te aynı şekilde çalışır (her ikisinde 6/6). ArchUnitNET açık hatası #498 yalnızca `NotDependOnAny` değerlendirmesini etkiler: optimize edilmiş derlemede `async` metot gövdesindeki bağımlılıklar mimariden kayboluyor. Bu yüzden `NotDependOnAny` kullanılmaz. Senkron gövde bağımlılığı ve `NotBeAssignableTo` Debug/Release'te aynı sonucu verir (scratchpad deneyiyle doğrulandı). `async` gövdedeki kullanım assembly metadata referansı ve csproj `ProjectReference` ile yakalanır. Kasıtlı ihlal denemesinde (scratchpad kopyası) iki yapılandırmada da aynı 2 test kırmızı oldu. Koşullu, atlanan veya yapılandırmaya özel test yok; CI'ın Debug'a zorlanması gerekmez |
 | `.gitignore` | .NET şablonu + proje kalıpları (secret, sertifika/anahtar dahil `*.snk`, frontend, test, Docker volume, model, Claude Code yerel dosyaları). `.env.example`, `appsettings.json` ve kök `CLAUDE.md` izlenir. `.vscode/` yalnızca `settings`, `extensions`, `launch`, `tasks` JSON dosyaları izlenir |
 | `.gitattributes` | `* text=auto`; `.sh`, `.ps1`, `Dockerfile*`, `.yml`, `.yaml` için `eol=lf`; `.bat`, `.cmd` için `eol=crlf`; binary listesi. `.sln` için CRLF kuralı yok (`.slnx` kullanılacak) |
 
@@ -59,7 +71,7 @@ ayrıca sorulacak. Her adım kendi `DEVAM`'ını ister.
 | Aspire workload | Eski VS workload 8.2.2 | Güncellenmesi gerekiyor, şimdilik engel değil (0.6'da doğrulanacak) |
 | Node | v20.19.6 | Güncellenmesi gerekiyor, Foundation için engel değil (M2 öncesi Node 24 LTS) |
 | npm | 10.8.2 | Hazır, Node ile birlikte güncellenecek |
-| Git | 2.45.1.windows.1 | Hazır (repository 0.2a'da başlatıldı, `main`, ilk yerel commit atıldı, remote yok) |
+| Git | 2.45.1.windows.1 | Hazır (repository 0.2a'da başlatıldı, `main`, `origin` = GitHub Private repo, ilk commit push edildi) |
 | Docker CLI | 29.8.0 | Hazır (daemon durumu doğrulanmadı, 0.5 öncesi `docker info` ile bakılacak) |
 | Docker Compose | v5.5.1 | Hazır |
 
@@ -71,7 +83,8 @@ ayrıca sorulacak. Her adım kendi `DEVAM`'ını ister.
 - [x] 0.2c Solution iskeleti (`OpsMind.slnx`, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, 3 proje)
 - [x] 0.2d İlk yerel commit (checkpoint): `chore: initialize OpsMind solution foundation`
 - [x] 0.2e İlk commit temizliği (trailer kaldırıldı, tek `--amend`)
-- [ ] 0.3 Architecture test (modül sınırları)
+- [x] 0.2f GitHub remote ve ilk push
+- [x] 0.3 Architecture test (modül sınırları): 6 test başarılı, commit onayı bekliyor
 - [ ] 0.4 API host, Serilog, health endpoint'leri
 - [ ] 0.5 Docker Compose (önce ADR): PostgreSQL/pgvector, Redis, RabbitMQ, MinIO, Seq
 - [ ] 0.6 Aspire AppHost ve OpenTelemetry (önce ADR)
@@ -81,16 +94,29 @@ ayrıca sorulacak. Her adım kendi `DEVAM`'ını ister.
 
 ## Açık konular
 - Docker daemon'ının çalışıp çalışmadığı doğrulanmadı.
-- İlk paket eklenen adımda (0.3) `TreatWarningsAsErrors` ile NuGet güvenlik uyarıları
-  (`NU1901`–`NU1904`) için `WarningsNotAsErrors` kararı istenecek.
+- **Ürün yönü (kullanıcı kararı, henüz uygulanmadı):** Frontend React + TypeScript; yerel orchestration
+  ve observability .NET Aspire; container ve taşınabilir deployment Docker/Docker Compose; AI yanıtları
+  SSE streaming; RAG (chunking, vector search, reranking, evaluation); arka plan indeksleme RabbitMQ worker;
+  dağıtım hedefi Azure; CI/CD ve kalite GitHub Actions + SonarQube; kontrollü agent workflow. Bu kararlar
+  0.3 sonrasında ayrı bir ürün mimarisi / yol haritası adımında ele alınacak. Aspire, Docker, React,
+  RabbitMQ, Azure veya uygulama kodu o adımdan önce eklenmez. (SonarQube yeni bir hizmettir: ücret ve
+  dağıtım modeli o adımda sorulacak.)
+- NuGet Audit politikası fail-closed: ağ yokken paket içeren restore `NU1900` ile başarısız olabilir.
+  Çevrimdışı çalışma gerekirse ayrı karar (kod bastırılmadan) alınacak.
+- 0.3 doğrulaması sırasında kümedeki iki geçişli paketin (`Microsoft.ApplicationInsights` 2.23.0,
+  `Microsoft.Bcl.AsyncInterfaces` 6.0.0) deprecated durumu NuGet registration uç noktasından alınamadı
+  (404). Güvenlik kaydı yok. 24 paketlik gerçek çözüm kümesinin geri kalanı deprecated değil.
+- MTP telemetrisi (`Microsoft.Testing.Extensions.Telemetry`, `xunit.v3` ile gelir) varsayılan davranışta
+  bırakıldı; opt-out (`TESTINGPLATFORM_TELEMETRY_OPTOUT=1`) kararı kullanıcıya ait, henüz verilmedi.
+- Test komutu sözdizimi: `dotnet test OpsMind.slnx --no-restore` MTP modunda çalıştı (6 test).
 - SDK 10'un ilk çalıştırması (0.2c dry-run sırasında) kullanıcı hesabında bir ASP.NET Core HTTPS
   geliştirme sertifikası oluşturdu ve telemetri bildirimini gösterdi. Sertifika güvenilir kılınmadı
   (`dotnet dev-certs https --trust` çalıştırılmadı). Telemetri opt-out (`DOTNET_CLI_TELEMETRY_OPTOUT`)
   kararı kullanıcıya ait, henüz verilmedi.
 - Bu repo Visual Studio 2022 ile derlenmez (`global.json` SDK 10'a sabit); kayıtlı IDE kararıyla uyumlu.
-- İlk yerel checkpoint oluşturuldu: tek commit, mesajı `chore: initialize OpsMind solution foundation`.
-  Commit push edilmedi, remote yok. Commit hash'i bu dokümana yazılmaz (amend hash'i değiştirir);
-  güncel hash için `git log` kullanılır.
+- İlk commit `chore: initialize OpsMind solution foundation` GitHub'a (Private `emnakyz/OpsMind`)
+  push edildi. Commit hash'i bu dokümana yazılmaz; güncel hash için `git log` kullanılır.
+  0.3 çıktıları henüz commit edilmedi.
 - Sonraki commit'ler öncesi diff gösterilir, mesaj önerilir, onay beklenir (`CLAUDE.md` Git kuralları).
 - Git ortam notu: `core.autocrlf=true` ve `init.defaultBranch=master` Git'in sistem
   `gitconfig` dosyasından geliyor (`C:/Program Files/Git/etc/gitconfig`), kullanıcı dosyasından değil.

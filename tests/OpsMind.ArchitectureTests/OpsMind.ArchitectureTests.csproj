@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OpsMind.BuildingBlocks\OpsMind.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\src\Modules\OpsMind.Modules.Identity\OpsMind.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\src\Modules\OpsMind.Modules.Tenancy\OpsMind.Modules.Tenancy.csproj" />
+  </ItemGroup>
+
+</Project>
