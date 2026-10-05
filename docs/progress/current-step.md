@@ -18,12 +18,19 @@
 - **0.3** Architecture test: `tests/OpsMind.ArchitectureTests` (xunit.v3 + ArchUnitNET), NuGet Audit
   politikası, MTP runner, assembly marker sınıfları. Restore/build/test başarılı: 6 test, 6 başarılı.
   Düzeltme sonrası Debug ve Release'te 6/6 test başarılı, iki build 0 uyarı/0 hata.
-  Henüz commit edilmedi (kullanıcı onayı bekleniyor)
+  Commit `a2306e8` (`test: add architecture tests for module boundaries`) ile `main` branch'ine commit
+  edildi ve GitHub'a push edildi (`main` = `origin/main`)
+- **0.3b** Doküman senkronu ve skill hazırlığı: `/opsmind-step` project skill'i
+  (`.claude/skills/opsmind-step/SKILL.md`) oluşturuldu ve doğrulandı (frontmatter geçerli,
+  `disable-model-invocation: true`, `/opsmind-step durum` çalıştı). Bu doküman gerçek duruma göre
+  güncellendi. Skill dosyası ve bu güncelleme henüz commit edilmedi (kullanıcı onayı bekleniyor)
 
 ## Sıradaki adım
-Henüz sunulmadı. Önce 0.3 değişikliklerinin commit onayı. Ardından kullanıcı, ürün yönü kararlarını
-(aşağıda "Açık konular") ayrı bir **ürün mimarisi / yol haritası** adımında ele alacak; 0.4 (API host,
-Serilog, health) bu adımdan sonra planlanır. Her adım kendi `DEVAM`'ını ister.
+Henüz sunulmadı. Sıradaki adım **ürün mimarisi / yol haritası güncellemesi**: kullanıcının ürün yönü
+kararları (aşağıda "Açık konular") ayrı bir adımda ele alınacak. React, Aspire, Docker, SSE, RAG,
+RabbitMQ, Azure, SonarQube ve agent workflow kararlarının ayrıntıları o adıma aittir, burada
+yazılmaz. **0.4 (API host, Serilog, health) uygulaması, ürün mimarisi / yol haritası adımından sonra
+planlanacak.** Her adım kendi `DEVAM`'ını ister.
 
 ## Alınan kararlar
 | Konu | Karar |
@@ -84,7 +91,8 @@ Serilog, health) bu adımdan sonra planlanır. Her adım kendi `DEVAM`'ını ist
 - [x] 0.2d İlk yerel commit (checkpoint): `chore: initialize OpsMind solution foundation`
 - [x] 0.2e İlk commit temizliği (trailer kaldırıldı, tek `--amend`)
 - [x] 0.2f GitHub remote ve ilk push
-- [x] 0.3 Architecture test (modül sınırları): 6 test başarılı, commit onayı bekliyor
+- [x] 0.3 Architecture test (modül sınırları): Debug/Release 6/6 test başarılı, `a2306e8` ile commit ve push edildi
+- [x] 0.3b Doküman senkronu ve `/opsmind-step` skill hazırlığı (commit onayı bekliyor)
 - [ ] 0.4 API host, Serilog, health endpoint'leri
 - [ ] 0.5 Docker Compose (önce ADR): PostgreSQL/pgvector, Redis, RabbitMQ, MinIO, Seq
 - [ ] 0.6 Aspire AppHost ve OpenTelemetry (önce ADR)
@@ -115,8 +123,8 @@ Serilog, health) bu adımdan sonra planlanır. Her adım kendi `DEVAM`'ını ist
   kararı kullanıcıya ait, henüz verilmedi.
 - Bu repo Visual Studio 2022 ile derlenmez (`global.json` SDK 10'a sabit); kayıtlı IDE kararıyla uyumlu.
 - İlk commit `chore: initialize OpsMind solution foundation` GitHub'a (Private `emnakyz/OpsMind`)
-  push edildi. Commit hash'i bu dokümana yazılmaz; güncel hash için `git log` kullanılır.
-  0.3 çıktıları henüz commit edilmedi.
+  push edildi. Bu ilk commit'in hash'i yazılmaz (amend ile yeniden yazılmıştı). 0.3 çıktıları
+  `a2306e8` ile commit ve push edildi.
 - Sonraki commit'ler öncesi diff gösterilir, mesaj önerilir, onay beklenir (`CLAUDE.md` Git kuralları).
 - Git ortam notu: `core.autocrlf=true` ve `init.defaultBranch=master` Git'in sistem
   `gitconfig` dosyasından geliyor (`C:/Program Files/Git/etc/gitconfig`), kullanıcı dosyasından değil.
