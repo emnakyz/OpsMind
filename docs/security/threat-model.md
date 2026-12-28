@@ -13,7 +13,7 @@ protection that exists today. See [SECURITY.md](../../SECURITY.md) for how to re
 | NuGet vulnerability audit | `Directory.Build.props` | Covers direct and transitive NuGet packages with a known advisory. It does not detect a malicious package without one. |
 | Secret file patterns | `.gitignore` | Stops common files such as `.env`, `secrets.json` and private keys. It does not detect a secret typed into a tracked file. |
 | API host defaults | `src/OpsMind.Api` | Loopback address, host filtering, rate limit, body size limit, security headers, errors without internal details. They do not replace authentication. Requests that Kestrel or host filtering rejects never reach the application, so they carry no security headers and are not rate limited. |
-| CI pipeline | `.github/workflows/ci.yml` | Secret scan of the full history with gitleaks, actions pinned to a commit, read-only token. It finds a secret after it was pushed, not before. |
+| CI pipeline | `.github/workflows/ci.yml` | Secret scan of the full history with gitleaks, actions pinned to a commit, read-only token. CodeQL analysis runs through GitHub default setup. It finds a secret after it was pushed, not before. |
 | Module boundary tests | `tests/OpsMind.ArchitectureTests` | Check dependencies between modules. They do not check authorization or tenant filters. |
 
 ## Assets
@@ -57,7 +57,7 @@ Status values: **Not started**, **Partial** (some control exists) and **Done** (
 | T9 | Secrets or personal data reach logs, traces or the model provider | Structured logs without request bodies, prompts or document text by default. Redaction before logging and before provider calls, with tests. | ASVS V14, V16; A09:2025; LLM02:2026 | M13 (safe log defaults: M0, step 0.4) | Not started |
 | T10 | A user or a loop causes excessive cost or load | Request rate limit per client address and a 1 MB body limit (exist, tested). Token budgets per tenant, limits on agent steps, timeouts. | ASVS V2; LLM06:2026 | M13 | Partial |
 | T11 | A vulnerable or malicious dependency, build action or image enters the product | NuGet audit, build actions pinned to a commit and least-privilege workflow tokens (exist). npm lock file, images pinned by digest. | ASVS V15; A03:2025, A08:2025; LLM04:2026 | M0, step 0.8 | Partial |
-| T12 | A credential is committed to the repository | Ignore patterns and secret scanning in CI (exist). User Secrets or environment variables in development. Push protection on GitHub. | ASVS V13; A02:2025 | M0, step 0.8 | Partial |
+| T12 | A credential is committed to the repository | Ignore patterns and secret scanning in CI (exist). User Secrets or environment variables in development. Push protection on GitHub (on). | ASVS V13; A02:2025 | M0, step 0.8 | Partial |
 | T13 | A module bypasses another module's access checks | Modules depend only on `BuildingBlocks` (tested). Internal types stay `internal` (not tested yet). | ASVS V15; A06:2025 | M0 | Partial |
 
 ## Order of work

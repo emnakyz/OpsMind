@@ -34,7 +34,8 @@
 ## Sıradaki iş
 v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog, OpenAPI), **D2** (Incidents modülü),
 **D3** (Incident API'si), **D5** (CI). **D4** (Incident Replay web ekranı). **D7** (Türkçe varsayılan,
-İngilizce tam destek), **D8** (vitrin hazırlığı). Üzerinde çalışılan: public yayın (**D9**) ve `v0.1.0` (**D6**).
+İngilizce tam destek), **D8** (vitrin hazırlığı). **D9** (public yayın) ve **D6** (`v0.1.0`, 2026-12-28).
+Demo yolu tamamlandı. Sıradaki: **M1 Identity ve Tenancy**; veritabanı ve paket seçimi kullanıcı onayı gerektirir.
 
 ## Kullanıcı onayı bekleyenler
 - Docker imaj deposunun H diskine taşınması veya mevcut konum için onay
