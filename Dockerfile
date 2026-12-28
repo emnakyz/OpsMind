@@ -2,7 +2,7 @@
 # Host filtering answers localhost and 127.0.0.1 and rejects every other name.
 
 # Web client. Node.js 24 LTS on Debian 13.
-FROM node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS web
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 WORKDIR /repo/web
 COPY web/package.json web/package-lock.json web/.npmrc ./
 RUN npm ci
