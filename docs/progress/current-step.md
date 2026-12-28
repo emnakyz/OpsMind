@@ -106,7 +106,7 @@ Demo yolu tamamlandı. Sıradaki: **M1 Identity ve Tenancy**; veritabanı ve pak
 - [x] 0.3b Doküman senkronu ve `/opsmind-step` skill hazırlığı (commit ve push edildi)
 - [x] 0.3c Ürün mimarisi ve yol haritası: ADR 0001–0005 ve roadmap
 - [x] 0.4 API host, Serilog, OpenAPI, health endpoint'leri
-- [ ] 0.5 Docker Compose (önce ADR): PostgreSQL/pgvector, Redis, RabbitMQ, MinIO, Seq
+- [ ] 0.5 Docker Compose: PostgreSQL/pgvector hazır (`deploy/compose.yml`); Redis, RabbitMQ, MinIO ve Seq ihtiyaç doğunca
 - [ ] 0.6 Aspire AppHost ve OpenTelemetry (önce ADR)
 - [ ] 0.7 Testcontainers ile ilk integration test
 - [x] 0.8 GitHub Actions CI (SonarQube Cloud hariç; hesap ve token gerektirir)
