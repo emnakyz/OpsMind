@@ -53,7 +53,8 @@ public static class ApiHost
 
         // The web client, when it has been built into wwwroot.
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+        // no-cache still allows 304 answers, but a rebuilt client is picked up at once.
+        app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache" });
 
         // Live: the process answers. Ready: every registered dependency check passes.
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).DisableRateLimiting();

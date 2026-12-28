@@ -101,7 +101,7 @@
     "tenantId": "6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10",
     "incident": {
       "id": "INC-1920",
-      "title": "Payments fail during provider outage",
+      "title": "Payments fail at checkout",
       "service": "checkout-api",
       "severity": "Critical",
       "startedAtUtc": "2026-09-24T18:20:00Z",

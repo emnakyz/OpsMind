@@ -33,7 +33,7 @@
 
 ## Sıradaki iş
 v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog, OpenAPI), **D2** (Incidents modülü),
-**D3** (Incident API'si), **D5** (CI). Üzerinde çalışılan: **D4 (Incident Replay web ekranı)**.
+**D3** (Incident API'si), **D5** (CI). **D4** (Incident Replay web ekranı). Sıradaki: **D7 (Türkçe varsayılan, İngilizce tam destek)**.
 
 ## Kullanıcı onayı bekleyenler
 - Docker imaj deposunun H diskine taşınması veya mevcut konum için onay

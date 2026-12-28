@@ -16,5 +16,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - API host with health endpoints, structured logging, an OpenAPI document, rate limiting, request size limit, security headers and problem details.
 - Incident Replay API on synthetic data: timeline, rule-based analysis as of any moment, turning points and
   similar past incidents.
-- Continuous integration with Debug and Release tests and a secret scan.
+- Incident Replay screen: interactive timeline, evidence, hypotheses, suggested steps and similar incidents.
+- Continuous integration with Debug and Release tests, end-to-end tests, dependency audits and a secret scan.
 - Contributor documentation, issue forms and a pull request template.

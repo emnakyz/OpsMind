@@ -100,3 +100,13 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
 - **Zaman kuralları:** Suçlanan değişiklik ilk belirtiden önce olmalıdır. Yalnızca o anı anlatan kanıt (sağlıklı probe)
   ancak soru açıkken çelişki sayılır. Bu iki kural bağımsız kalite incelemesinde bulunan hatalardan çıktı.
 - **Bilinen sınırlar:** İki kural var; sinyaller veride elle etiketli ve servis adı taşımaz; veri bellekte.
+
+### D4 — Incident Replay ekranı
+- **Amaç:** T anında ne bilindiğini tek ekranda göstermek.
+- **Önemli dosyalar:** `web/src/ReplayScreen.tsx`, `Timeline.tsx`, `useLoad.ts`.
+- **Kod akışı:** Zaman çizelgesinin üstünde görünmez bir `input type="range"` durur; klavye, dokunma ve ekran okuyucu
+  desteği tarayıcıdan gelir. Analiz isteği son bilinen olayın zamanıyla yapılır, böylece sürüklerken yalnızca kanıt
+  değiştiğinde istek gider.
+- **Karar ve gerekçe:** `useLoad` sonucu yalnızca istendiği anahtar için döndürür. Geç gelen bir yanıt, daha erken bir
+  anda ileri tarihli sonuç gösteremez (E2E testi var). State veya routing kütüphanesi eklenmedi; URL parametresi yeterli.
+- **Dağıtım:** Vite çıktısı API'nin `wwwroot` klasörüne yazılır (git'e girmez). Tek süreç, tek origin, CORS yok, sıkı CSP.

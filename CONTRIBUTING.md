@@ -16,6 +16,18 @@ settled. Issues and design feedback are welcome. Please ask in an issue before y
    dotnet test --solution OpsMind.slnx
    ```
 
+3. For the web client, install Node.js 20.19 or 22.12 and later, then build it into the API host and run the
+   end-to-end tests. They use an installed Microsoft Edge and start the API themselves:
+
+   ```shell
+   cd web
+   npm ci
+   npm run build
+   npm run test:e2e
+   ```
+
+   `npm run dev` serves the client with live reload while the API runs separately.
+
 Optional, on Windows: `eng/env.ps1` keeps NuGet, .NET CLI, npm and temporary files in the git-ignored `.cache/`
 folder and turns off .NET CLI and test platform telemetry. It affects only the current PowerShell session:
 

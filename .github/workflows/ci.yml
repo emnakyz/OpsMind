@@ -37,6 +37,34 @@ jobs:
       - run: dotnet build OpsMind.slnx --no-restore --configuration ${{ matrix.configuration }}
       - run: dotnet test --solution OpsMind.slnx --no-build --configuration ${{ matrix.configuration }}
 
+  web:
+    name: Web client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - run: npm ci
+        working-directory: web
+      - run: npm audit --audit-level=low
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: dotnet build src/OpsMind.Api
+      # The runner image already contains Microsoft Edge.
+      - run: npm run test:e2e
+        working-directory: web
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-24.04

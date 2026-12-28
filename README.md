@@ -9,19 +9,21 @@ new ones, and every analysis points to the evidence behind it. The interactive *
 move along an incident's timeline. The analysis shown at time T uses only evidence that was available at T,
 so you can see what could have been known at each moment, without hindsight.
 
-> **Project status:** early development. The Incident Replay API runs locally with synthetic data. There is no
-> web screen, no authentication and no language model yet, so do not expose it to a network.
+![Incident Replay at 14:22: the timeline up to that moment, the supported cause and the evidence behind it](docs/assets/incident-replay.png)
+
+> **Project status:** early development. Incident Replay runs locally with synthetic data. There is no
+> authentication and no language model yet, so do not expose it to a network.
 
 ## Features
 
 | Area | What it covers | Status |
 |---|---|---|
+| Incident Replay screen | Interactive timeline, evidence, hypotheses and next steps for any moment. Keyboard and touch, light and dark | Working (demo data) |
 | Incident Replay API | Timeline, analysis as of any moment, turning points and similar past incidents. Rule-based: it does not call a language model and knows two causes | Working (demo data) |
 | API host | Health endpoints, structured logs, OpenAPI document, rate limit, body size limit, security headers | Working |
 | Module boundaries | Architecture tests that fail when a module depends on another module, or when a new project is left out of the checks | Working |
 | Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
-| Continuous integration | Build and test in Debug and Release, NuGet audit, secret scan of the full history | Working |
-| Incident Replay web screen | React + TypeScript timeline, using synthetic data | Planned (v0.1.0) |
+| Continuous integration | Build and test in Debug and Release, end-to-end tests, NuGet and npm audit, secret scan of the full history | Working |
 | Identity and tenancy | Authentication, authorization, tenant isolation | Planned (M1) |
 | AI provider abstraction | Provider chosen by configuration, streamed answers | Planned (M3) |
 | Knowledge base | Document ingestion, retrieval, answers with citations | Planned (M4 to M6) |
@@ -38,7 +40,7 @@ never on each other.
 
 ```mermaid
 flowchart TB
-    web["React web client<br/>(planned)"]
+    web["React web client<br/>(Incident Replay)"]
     api["API host<br/>(exists)"]
 
     subgraph modules["Modules"]
@@ -52,7 +54,7 @@ flowchart TB
     workers["Ingestion and automation workers<br/>(planned)"]
     infra["PostgreSQL + pgvector, Redis,<br/>RabbitMQ, object storage<br/>(planned)"]
 
-    web -.-> api
+    web --> api
     api --> incidents
     api -.-> identity
     api -.-> tenancy
@@ -66,8 +68,8 @@ flowchart TB
 
     classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
     classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
-    class bb,identity,tenancy,api,incidents exists
-    class web,later,workers,infra planned
+    class bb,identity,tenancy,api,incidents,web exists
+    class later,workers,infra planned
 ```
 
 Solid arrows are references that exist in the code today. Dotted arrows are not in place yet.
@@ -82,12 +84,21 @@ The reasoning behind these choices is recorded in the [architecture decision rec
 
 ## Try the demo
 
+You need the .NET 10 SDK (see below) and Node.js 20.19 or 22.12 and later. No account or API key is needed.
+
 ```shell
+cd web
+npm ci
+npm run build
+cd ..
 dotnet run --project src/OpsMind.Api
 ```
 
-The API listens on `http://127.0.0.1:5080`. All data is synthetic. In the demo incident a deployment leaks
-database connections while an early symptom points at the payment gateway:
+Open <http://127.0.0.1:5080>. All data is synthetic. In the demo incident a deployment leaks database
+connections while an early symptom points at the payment gateway. Drag the timeline, or press Play, and watch
+the wrong suspect being ruled out.
+
+The same data is available from the API:
 
 | Request | Shows |
 |---|---|
@@ -117,6 +128,7 @@ Restore needs access to nuget.org. The build fails if the vulnerability audit ca
 | `src/OpsMind.Api/` | API host and HTTP endpoints |
 | `src/OpsMind.BuildingBlocks/` | Code shared by all modules |
 | `src/Modules/` | One project per module |
+| `web/` | React client and end-to-end tests |
 | `tests/` | Module boundary, API and module tests |
 | `docs/adr/` | Architecture decision records |
 | `docs/progress/` | Roadmap and current status (in Turkish) |
