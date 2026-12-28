@@ -1,0 +1,29 @@
+# Infrastructure for local development (ADR 0002). Start it with: docker compose -f deploy/compose.yml up -d --wait
+# The password comes from deploy/.env, which is git-ignored. See deploy/.env.example.
+name: opsmind
+
+services:
+  postgres:
+    # 1.0.0-pg18: PostgreSQL 18 with pgvector
+    image: pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    environment:
+      POSTGRES_DB: opsmind
+      # Owns the whole server, which is acceptable only for local development.
+      POSTGRES_USER: opsmind
+      POSTGRES_PASSWORD: ${OPSMIND_DB_PASSWORD:?Copy deploy/.env.example to deploy/.env and set a password}
+    ports:
+      # Loopback only: the database is never reachable from the network.
+      - 127.0.0.1:5432:5432
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready --username opsmind --dbname opsmind]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+
+volumes:
+  postgres:

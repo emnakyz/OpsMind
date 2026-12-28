@@ -19,8 +19,8 @@ so you can see what could have been known at each moment, without hindsight.
 
 ![Incident Replay at 14:22: the timeline up to that moment, the supported cause and the evidence behind it](docs/assets/incident-replay.en.png)
 
-> **Project status:** early development. Incident Replay runs locally with synthetic data. There is no
-> authentication and no language model yet, so do not expose it to a network.
+> **Project status:** early development. Incident Replay runs with synthetic data and calls no language model yet.
+> The demo mode has no sign-in, so do not expose it to a network.
 
 ## Features
 
@@ -28,12 +28,12 @@ so you can see what could have been known at each moment, without hindsight.
 |---|---|---|
 | Incident Replay screen | Interactive timeline, evidence, hypotheses and next steps for any moment. Keyboard and touch, light and dark | Working (demo data) |
 | Incident Replay API | Timeline, analysis as of any moment, turning points and similar past incidents. Rule-based: it does not call a language model and knows two causes | Working (demo data) |
+| Accounts and tenant isolation | Sign-in with a server-side session, lockout, accounts and tenants created by an operator. Off in the demo | Working (after v0.1.0) |
 | API host | Health endpoints, structured logs, OpenAPI document, rate limit, body size limit, security headers | Working |
 | Module boundaries | Architecture tests that fail when a module depends on another module, or when a new project is left out of the checks | Working |
 | Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
 | Continuous integration | Build and test in Debug and Release, end-to-end tests, NuGet and npm audit, secret scan of the full history | Working |
 | Language support | Interface, API and analysis texts. Turkish by default, English in full | Working |
-| Identity and tenancy | Authentication, authorization, tenant isolation | Planned (M1) |
 | AI provider abstraction | Provider chosen by configuration, streamed answers | Planned (M3) |
 | Knowledge base | Document ingestion, retrieval, answers with citations | Planned (M4 to M6) |
 | Evaluation | Golden dataset, groundedness and citation metrics | Planned (M8) |
@@ -54,30 +54,33 @@ flowchart TB
 
     subgraph modules["Modules"]
         incidents["Incidents<br/>(exists, demo data)"]
-        identity["Identity<br/>(project exists, no features)"]
-        tenancy["Tenancy<br/>(project exists, no features)"]
+        identity["Identity<br/>(exists)"]
+        tenancy["Tenancy<br/>(exists)"]
         later["Knowledge, Documents, Retrieval,<br/>AI Orchestration, Approvals and others<br/>(planned)"]
     end
 
     bb["BuildingBlocks<br/>(exists)"]
     workers["Ingestion and automation workers<br/>(planned)"]
-    infra["PostgreSQL + pgvector, Redis,<br/>RabbitMQ, object storage<br/>(planned)"]
+    db["PostgreSQL + pgvector<br/>(accounts and tenants)"]
+    infra["Redis, RabbitMQ,<br/>object storage<br/>(planned)"]
 
     web --> api
     api --> incidents
-    api -.-> identity
-    api -.-> tenancy
+    api --> identity
+    api --> tenancy
     api -.-> later
     workers -.-> modules
     identity --> bb
     tenancy --> bb
     incidents --> bb
     later -.-> bb
+    identity --> db
+    tenancy --> db
     modules -.-> infra
 
     classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
     classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
-    class bb,identity,tenancy,api,incidents,web exists
+    class bb,identity,tenancy,api,incidents,web,db exists
     class later,workers,infra planned
 ```
 
@@ -91,6 +94,7 @@ The reasoning behind these choices is recorded in the [architecture decision rec
 - [0004: RAG pipeline and background indexing](docs/adr/0004-rag-and-background-indexing.md)
 - [0005: Azure deployment target, delivery pipeline and quality analysis](docs/adr/0005-azure-deployment-and-delivery-quality.md)
 - [0006: Turkish by default, English in full](docs/adr/0006-languages.md)
+- [0007: Accounts, sessions and tenant isolation](docs/adr/0007-identity-and-tenancy.md)
 
 ## Try the demo
 
@@ -128,6 +132,27 @@ The same data is available from the API:
 | `GET /openapi/v1.json` | The API description |
 | `GET /api/v1/incidents/INC-2041/turning-points` | When each hypothesis changed, and because of what |
 
+## Run it with accounts
+
+Without a database OpsMind runs the demo. With one it requires a sign-in, and every user sees only the incidents of
+their own tenant. You need Docker. In PowerShell, from the repository root:
+
+```powershell
+Copy-Item deploy/.env.example deploy/.env   # then set your own password in deploy/.env
+docker compose -f deploy/compose.yml up -d --wait
+$password = (Select-String '^OPSMIND_DB_PASSWORD=(.*)$' deploy/.env).Matches[0].Groups[1].Value
+$env:ConnectionStrings__OpsMind = "Host=127.0.0.1;Database=opsmind;Username=opsmind;Password='$password'"
+$env:DataProtection__KeysDirectory = "$PWD/.cache/keys"
+
+dotnet run --project src/OpsMind.Api -- migrate
+dotnet run --project src/OpsMind.Api -- create-tenant --id 6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10 --name "Demo Company"
+dotnet run --project src/OpsMind.Api -- create-user --tenant 6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10 --email ada@example.com --name "Ada"
+dotnet run --project src/OpsMind.Api
+```
+
+`create-user` asks for a password of at least 12 characters. The tenant above owns the synthetic demo incidents. How
+sessions and isolation work is described in [ADR 0007](docs/adr/0007-identity-and-tenancy.md).
+
 ## Build and test
 
 You need a .NET 10 SDK from the 10.0.4xx band, version 10.0.401 or later. The version is pinned in
@@ -137,6 +162,8 @@ You need a .NET 10 SDK from the 10.0.4xx band, version 10.0.401 or later. The ve
 dotnet build OpsMind.slnx
 dotnet test --solution OpsMind.slnx
 ```
+
+The API tests start their own PostgreSQL container, so Docker must be running.
 
 Restore needs access to nuget.org. The build fails if the vulnerability audit cannot run or finds an advisory.
 
@@ -149,6 +176,7 @@ Restore needs access to nuget.org. The build fails if the vulnerability audit ca
 | `src/Modules/` | One project per module |
 | `web/` | React client and end-to-end tests |
 | `tests/` | Module boundary, API and module tests |
+| `deploy/` | PostgreSQL for local development (Docker Compose) |
 | `docs/adr/` | Architecture decision records |
 | `docs/progress/` | Roadmap and current status (in Turkish) |
 | `docs/learning/` | Code walkthrough (in Turkish) |

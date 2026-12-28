@@ -33,12 +33,24 @@ export function ReplayScreen({ incident, events, turningPoints }: Replay & { tur
     playing && nextEvent ? nextEvent.timestampUtc : null,
   );
 
-  useEffect(() => {
+  const showInAddress = useRef(() => {});
+  showInAddress.current = () => {
     const params = new URLSearchParams({ incident: incident.id, at: new Date(now).toISOString() });
+    history.replaceState(null, '', `?${params}`);
+  };
+
+  useEffect(() => {
     // Browsers limit how often a page may call replaceState, and dragging moves many times a second.
-    const timer = setTimeout(() => history.replaceState(null, '', `?${params}`), 250);
+    const timer = setTimeout(() => showInAddress.current(), 250);
     return () => clearTimeout(timer);
   }, [incident.id, now]);
+
+  // When the screen closes early, because the session ended or the language changed, the last moment is kept.
+  // Not when another incident was chosen: the address already belongs to that one.
+  useEffect(() => () => {
+    const shown = new URLSearchParams(location.search).get('incident');
+    if (shown === null || shown === incident.id) showInAddress.current();
+  }, [incident.id]);
 
   useEffect(() => {
     if (!playing) return;

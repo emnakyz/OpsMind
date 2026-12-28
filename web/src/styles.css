@@ -51,6 +51,20 @@ button[aria-disabled="true"] { opacity: .5; cursor: default; }
 .preferences option { background: var(--stage); color: var(--stage-text); }
 .quiet { white-space: nowrap; }
 
+.account { display: flex; align-items: center; gap: 12px; position: relative; }
+.who { display: grid; line-height: 1.25; font-weight: 600; text-align: right; }
+.who small { font-size: 13px; font-weight: 400; color: var(--stage-muted); }
+.account [role="alert"] { position: absolute; z-index: 2; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(320px, 80vw); padding: 10px 14px; border-radius: 8px; background: #ffe3df; color: #7c1a13; }
+
+/* Sign-in */
+.sign-in { max-width: 420px; margin: clamp(32px, 9vh, 96px) auto; padding-inline: 20px; }
+.sign-in h1 { font-size: 34px; margin-bottom: 10px; }
+.sign-in form { display: grid; gap: 6px; margin-top: 24px; }
+.sign-in label { margin-top: 10px; font-weight: 600; }
+.sign-in input { font: inherit; min-height: 48px; padding: 10px 14px; border: 1px solid light-dark(#7f948d, #5c726b); border-radius: 8px; background: var(--ground); color: inherit; }
+.sign-in button { min-height: 48px; margin-top: 6px; }
+.failure { min-height: 1.55em; color: var(--against); }
+
 /* Timeline stage */
 .stage { background: var(--stage); color: var(--stage-text); padding-block: clamp(20px, 3vw, 36px) 28px; --line: #3a665d; }
 h1 { font-size: clamp(27px, 3.6vw, 42px); font-weight: 650; letter-spacing: -.015em; }
@@ -126,8 +140,9 @@ footer p { max-width: 1240px; margin-inline: auto; padding: 20px clamp(16px, 4vw
 }
 @media (max-width: 600px) {
   .top { flex-wrap: wrap; column-gap: 12px; }
-  .preferences { gap: 6px; }
-  .preferences > * { padding-inline: 10px; }
+  .preferences { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .account { flex-basis: 100%; justify-content: flex-end; }
+  .preferences > :not(.account) { padding-inline: 10px; }
   .picker { order: 1; flex-basis: 100%; }
   .picker select { flex: 1; }
   .timeline { gap: 14px; }

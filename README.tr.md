@@ -20,8 +20,8 @@ içine karışmadan görürsünüz.
 
 ![Saat 14:22'de Incident Replay: o ana kadarki zaman çizelgesi, desteklenen neden ve dayandığı kanıtlar](docs/assets/incident-replay.tr.png)
 
-> **Proje durumu:** geliştirmenin başlarında. Incident Replay yerel ortamda, sentetik verilerle çalışıyor. Henüz
-> kimlik doğrulama ve dil modeli yok, bu yüzden uygulamayı ağa açmayın.
+> **Proje durumu:** geliştirmenin başlarında. Incident Replay sentetik verilerle çalışıyor ve henüz bir dil modeli
+> kullanmıyor. Demo modunda giriş yoktur, bu yüzden demoyu ağa açmayın.
 
 ## Özellikler
 
@@ -29,12 +29,12 @@ içine karışmadan görürsünüz.
 |---|---|---|
 | Incident Replay ekranı | Seçilen her an için etkileşimli zaman çizelgesi, kanıtlar, hipotezler ve sonraki adımlar. Klavye ve dokunmatik kullanım, açık ve koyu tema | Çalışıyor (demo verisi) |
 | Incident Replay API'si | Zaman çizelgesi, seçilen ana ait analiz, dönüm noktaları ve geçmişteki benzer olaylar. Kural tabanlıdır: dil modeli çağırmaz ve iki neden tanır | Çalışıyor (demo verisi) |
+| Hesaplar ve kiracı izolasyonu | Sunucu taraflı oturumla giriş, hesap kilitleme, operatörün oluşturduğu hesap ve kiracılar. Demoda kapalıdır | Çalışıyor (v0.1.0 sonrası) |
 | API sunucusu | Sağlık kontrolü uç noktaları, yapılandırılmış loglar, OpenAPI belgesi, istek hızı sınırı, istek gövdesi boyut sınırı, güvenlik başlıkları | Çalışıyor |
 | Modül sınırları | Bir modül başka bir modüle bağımlı olduğunda veya yeni bir proje denetimlerin dışında kaldığında başarısız olan mimari testler | Çalışıyor |
 | Derleme kuralları | Sabitlenmiş SDK, merkezi paket sürümleri, hata sayılan uyarılar, restore sırasında NuGet güvenlik açığı denetimi | Çalışıyor |
 | Sürekli entegrasyon | Debug ve Release yapılandırmalarında derleme ve test, uçtan uca testler, NuGet ve npm denetimi, tüm Git geçmişinde gizli bilgi taraması | Çalışıyor |
 | Dil desteği | Arayüz, API ve analiz metinleri. Varsayılan dil Türkçe, eksiksiz İngilizce desteği | Çalışıyor |
-| Kimlik ve kiracı yönetimi | Kimlik doğrulama, yetkilendirme, kiracı (tenant) izolasyonu | Planlandı (M1) |
 | Yapay zekâ sağlayıcı soyutlaması | Yapılandırmayla seçilen sağlayıcı, akış hâlinde iletilen yanıtlar | Planlandı (M3) |
 | Bilgi tabanı | Belgelerin içeri alınması, bilgi getirme (retrieval), kaynak gösteren yanıtlar | Planlandı (M4-M6) |
 | Değerlendirme | Referans veri kümesi (golden dataset), kaynağa dayanma (groundedness) ve kaynak gösterme metrikleri | Planlandı (M8) |
@@ -55,30 +55,33 @@ flowchart TB
 
     subgraph modules["Modüller"]
         incidents["Incidents<br/>(mevcut, demo verisi)"]
-        identity["Identity<br/>(proje mevcut, özellik yok)"]
-        tenancy["Tenancy<br/>(proje mevcut, özellik yok)"]
+        identity["Identity<br/>(mevcut)"]
+        tenancy["Tenancy<br/>(mevcut)"]
         later["Knowledge, Documents, Retrieval,<br/>AI Orchestration, Approvals ve diğerleri<br/>(planlandı)"]
     end
 
     bb["BuildingBlocks<br/>(mevcut)"]
     workers["Belge işleme ve otomasyon worker'ları<br/>(planlandı)"]
-    infra["PostgreSQL + pgvector, Redis,<br/>RabbitMQ, nesne depolama<br/>(planlandı)"]
+    db["PostgreSQL + pgvector<br/>(hesaplar ve kiracılar)"]
+    infra["Redis, RabbitMQ,<br/>nesne depolama<br/>(planlandı)"]
 
     web --> api
     api --> incidents
-    api -.-> identity
-    api -.-> tenancy
+    api --> identity
+    api --> tenancy
     api -.-> later
     workers -.-> modules
     identity --> bb
     tenancy --> bb
     incidents --> bb
     later -.-> bb
+    identity --> db
+    tenancy --> db
     modules -.-> infra
 
     classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
     classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
-    class bb,identity,tenancy,api,incidents,web exists
+    class bb,identity,tenancy,api,incidents,web,db exists
     class later,workers,infra planned
 ```
 
@@ -92,6 +95,7 @@ Bu tercihlerin gerekçeleri [mimari karar kayıtlarında](docs/adr/README.md) (�
 - [0004: RAG hattı ve arka planda indeksleme](docs/adr/0004-rag-and-background-indexing.md)
 - [0005: Azure dağıtım hedefi, teslimat hattı ve kalite analizi](docs/adr/0005-azure-deployment-and-delivery-quality.md)
 - [0006: Türkçe varsayılan, İngilizce tam destek](docs/adr/0006-languages.md)
+- [0007: Hesaplar, oturumlar ve kiracı izolasyonu](docs/adr/0007-identity-and-tenancy.md)
 
 ## Demoyu deneyin
 
@@ -130,6 +134,27 @@ Aynı verilere API üzerinden de ulaşabilirsiniz:
 | `GET /openapi/v1.json` | API tanımı |
 | `GET /api/v1/incidents/INC-2041/turning-points` | Her hipotezin ne zaman ve neye bağlı olarak değiştiği |
 
+## Hesaplarla çalıştırın
+
+OpsMind veritabanı olmadan demo modunda çalışır. Veritabanı tanımlandığında giriş ister ve her kullanıcı yalnızca kendi
+kiracısının olaylarını görür. Docker gerekir. PowerShell'de, deponun kök dizininde:
+
+```powershell
+Copy-Item deploy/.env.example deploy/.env   # sonra deploy/.env içinde kendi parolanızı belirleyin
+docker compose -f deploy/compose.yml up -d --wait
+$password = (Select-String '^OPSMIND_DB_PASSWORD=(.*)$' deploy/.env).Matches[0].Groups[1].Value
+$env:ConnectionStrings__OpsMind = "Host=127.0.0.1;Database=opsmind;Username=opsmind;Password='$password'"
+$env:DataProtection__KeysDirectory = "$PWD/.cache/keys"
+
+dotnet run --project src/OpsMind.Api -- migrate
+dotnet run --project src/OpsMind.Api -- create-tenant --id 6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10 --name "Demo Company"
+dotnet run --project src/OpsMind.Api -- create-user --tenant 6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10 --email ada@example.com --name "Ada"
+dotnet run --project src/OpsMind.Api
+```
+
+`create-user` en az 12 karakterlik bir parola sorar. Yukarıdaki kiracı, sentetik demo olaylarının sahibidir. Oturumların
+ve izolasyonun nasıl çalıştığı [ADR 0007](docs/adr/0007-identity-and-tenancy.md)'de (İngilizce) açıklanıyor.
+
 ## Derleme ve test
 
 10.0.4xx bandından bir .NET 10 SDK gerekir, sürüm 10.0.401 veya üzeri olmalıdır. Sürüm
@@ -139,6 +164,8 @@ Aynı verilere API üzerinden de ulaşabilirsiniz:
 dotnet build OpsMind.slnx
 dotnet test --solution OpsMind.slnx
 ```
+
+API testleri kendi PostgreSQL container'ını başlatır, bu yüzden Docker çalışıyor olmalıdır.
 
 Restore işlemi nuget.org erişimi gerektirir. Güvenlik açığı denetimi çalışamazsa veya bir güvenlik açığı bildirimi
 bulursa derleme başarısız olur.
@@ -152,6 +179,7 @@ bulursa derleme başarısız olur.
 | `src/Modules/` | Her modül için bir proje |
 | `web/` | React istemcisi ve uçtan uca testler |
 | `tests/` | Modül sınırı, API ve modül testleri |
+| `deploy/` | Yerel geliştirme için PostgreSQL (Docker Compose) |
 | `docs/adr/` | Mimari karar kayıtları (İngilizce) |
 | `docs/progress/` | Yol haritası ve güncel durum |
 | `docs/learning/` | Kod rehberi |

@@ -3,8 +3,7 @@
 Baseline date: 2026-12-28. Review this document when a milestone adds an entry point, a data store or an external
 service, and update the status column in the same pull request that delivers a control.
 
-OpsMind has no authentication and no released version. Most of this document describes the planned design, not
-protection that exists today. See [SECURITY.md](../../SECURITY.md) for how to report a vulnerability.
+Much of this document describes the planned design, not protection that exists today; the status column tells which. See [SECURITY.md](../../SECURITY.md) for how to report a vulnerability.
 
 ## Controls that exist today
 
@@ -46,8 +45,8 @@ Status values: **Not started**, **Partial** (some control exists) and **Done** (
 
 | # | Threat | Planned control | OWASP reference | Milestone | Status |
 |---|---|---|---|---|---|
-| T1 | A user reads or changes another tenant's data by changing an identifier or through a query without a tenant filter | Tenant filter, 404 behavior and isolation tests exist for incidents, with a fixed demo tenant. Next: tenant taken from the authenticated identity, never from request input. Tenant filter on every query. Records of another tenant return 404. Isolation tests. | ASVS V8; A01:2025 | M1 | Partial |
-| T2 | An anonymous caller uses the API | Authentication on every endpoint by default, with explicit exceptions such as health checks | ASVS V6; A07:2025 | M1 | Not started |
+| T1 | A user reads or changes another tenant's data by changing an identifier or through a query without a tenant filter | Tenant taken from the session, never from request input. Tenant filter on every query, 404 for records of another tenant, isolation tests with two real accounts (exist). Next: row-level security once tenant data is in the database. | ASVS V8; A01:2025 | M1 | Partial |
+| T2 | An anonymous caller uses the API, or an attacker takes over an account or session | Session required by default, with a tested list of exceptions. Server-side sessions, `HttpOnly` and `SameSite=Strict` cookie, equal answers for every failed sign-in, lockout and rate limit (exist, tested). The demo mode has no accounts by design. | ASVS V6, V7; A07:2025 | M1 | Done |
 | T3 | A malicious upload exhausts resources, escapes its storage path or exploits a parser | Size, type and page limits; content check instead of trusting the extension; decompression limits; generated storage names; parsing in the worker with a timeout | ASVS V5; A06:2025, A10:2025 | M4 (screenshots: M16) | Not started |
 | T4 | Retrieval returns chunks the user may not read, or a cached answer crosses tenants | Tenant and document access filters inside the search query, before ranking. Deleting a document removes its chunks and embeddings. Cache keys include tenant and access scope. | ASVS V8; LLM09:2026, LLM02:2026 | M5 (cache: M15) | Not started |
 | T5 | Text in a log or document instructs the model to leak data or change its answer | Treat retrieved text as data and keep it separate from instructions. Give the model no secrets and no data the user cannot read. Injection test set. | LLM01:2026, LLM08:2026 | M13 | Not started |
@@ -62,7 +61,7 @@ Status values: **Not started**, **Partial** (some control exists) and **Done** (
 
 ## Order of work
 
-- **T1 and T2 block any shared deployment.** Until M1 is complete, bind the API to localhost and use synthetic data.
+- **T1 and T2 block any shared deployment.** The demo mode has neither, so it stays on localhost.
 - **T5 and T9 should not wait for the whole of M13.** Untrusted documents reach a model in M6, and tools arrive in M10.
   M13 depends only on M3, so its injection tests and redaction can be delivered before M6.
 - **T8 is the main limit on damage from T5.** Prompt injection cannot be fully prevented, so approval and permission

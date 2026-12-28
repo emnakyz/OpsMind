@@ -6,8 +6,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Modules\OpsMind.Modules.Identity\OpsMind.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\OpsMind.Modules.Incidents\OpsMind.Modules.Incidents.csproj" />
+    <ProjectReference Include="..\Modules\OpsMind.Modules.Tenancy\OpsMind.Modules.Tenancy.csproj" />
     <ProjectReference Include="..\OpsMind.BuildingBlocks\OpsMind.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpsMind.Api.Tests" />
   </ItemGroup>
 
   <!-- Embedded only; the Web SDK would also publish these files as loose content. -->

@@ -10,6 +10,17 @@ export const tr = {
   demoNote:
     'Demo modu: sonuçlar bir dil modelinden değil, sabit kurallardan gelir. Tüm olaylar, sistemler ve loglar sentetiktir.',
 
+  starting: 'OpsMind açılıyor',
+  startFailed: 'OpsMind açılamadı',
+  signIn: 'Giriş yap',
+  signingIn: 'Giriş yapılıyor',
+  signInIntro: 'Kurumunuzun olaylarını görmek için giriş yapın.',
+  sessionExpired: 'Oturumunuz sona erdi. Giriş yapınca kaldığınız yere dönersiniz.',
+  email: 'E-posta',
+  password: 'Parola',
+  signOut: 'Çıkış yap',
+  signOutFailed: 'Çıkış yapılamadı, oturumunuz hâlâ açık. Yeniden deneyin.',
+
   loadingIncident: 'Olay yükleniyor',
   incidentFailed: 'Olay yüklenemedi',
   noIncidents: 'Henüz olay yok',
@@ -21,6 +32,8 @@ export const tr = {
     offline: 'Çevrimdışısınız. Bağlanıp yeniden deneyin.',
     unreachable: 'OpsMind sunucusuna ulaşılamıyor.',
     notFound: 'Böyle bir olay yok.',
+    signInRejected: 'E-posta veya parola hatalı ya da hesap şu anda kullanılamıyor.',
+    signedOut: 'Oturumunuz sona erdi. Yeniden giriş yapın.',
     tooMany: 'Çok fazla istek gönderildi. Bir dakika bekleyip yeniden deneyin.',
     unexpected: 'Sunucu beklenmeyen bir yanıt verdi. Yeniden deneyin.',
   },

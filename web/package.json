@@ -12,6 +12,7 @@
     "build:site": "tsc --noEmit && vite build --mode site && node scripts/export-demo.mjs",
     "preview:site": "vite preview --mode site --host 127.0.0.1 --port 5092 --strictPort",
     "test:e2e": "playwright test",
+    "test:accounts": "playwright test --config playwright.accounts.config.ts",
     "test:site": "playwright test --config playwright.site.config.ts"
   },
   "dependencies": {

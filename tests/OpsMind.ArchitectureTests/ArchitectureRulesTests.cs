@@ -86,6 +86,17 @@ public sealed class ArchitectureRulesTests
         }
     }
 
+    // Accounts and tenants are security boundaries: a new public type there is a decision, not an accident.
+    [Fact]
+    public void Identity_and_Tenancy_expose_only_their_contracts()
+    {
+        Assert.Equal(["Account", "AssemblyMarker", "IAccounts", "IdentityModule"], PublicTypesOf(ArchitectureModel.IdentityAssembly));
+        Assert.Equal(["AssemblyMarker", "ITenants", "TenancyModule"], PublicTypesOf(ArchitectureModel.TenancyAssembly));
+
+        static IEnumerable<string> PublicTypesOf(Assembly assembly) =>
+            assembly.GetExportedTypes().Select(type => type.Name).Order(StringComparer.Ordinal);
+    }
+
     // A rule that analyzes nothing passes silently. This test proves that the analyzed set is real and that the engine can fail.
     [Fact]
     public void Architecture_checks_are_not_vacuous()
