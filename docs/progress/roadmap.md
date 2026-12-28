@@ -31,8 +31,8 @@ zaman çizelgesinde gezinir; T anındaki analiz yalnızca T'ye kadar oluşmuş k
 | D9 | GitHub vitrini, yayın: public repo, Pages, Website alanı, GHCR, CI rozetleri, sosyal görsel, private vulnerability reporting, branch koruması | Site ve imaj herkese açık çalışır; rozetler gerçek sonucu gösterir | Public yayın ve lisans onayı |
 | D6 | v0.1.0 (etiket, release, changelog) | README gerçek ekran görüntüsü içerir; açık kritik/yüksek bulgu yok | Public yayın ve lisans onayı |
 
-0.5, 0.6 ve 0.7 (Docker, Aspire, Testcontainers) demo için gerekli değildir. Docker imaj deposu H diskine
-taşınana veya onay verilene kadar bekler. Demo sonrası sıra: M1, M2'nin kalanı, M3, M4.
+0.5, 0.6 ve 0.7 (Docker, Aspire, Testcontainers) demo için gerekli değildi. Docker kullanımına kullanıcı
+2026-12-28'de izin verdi; 0.5 ve 0.7 M1 ile birlikte yapılır. Demo sonrası sıra: M1, M2'nin kalanı, M3, M4.
 
 ## Milestone listesi
 
@@ -79,4 +79,3 @@ taşınana veya onay verilene kadar bekler. Demo sonrası sıra: M1, M2'nin kala
 | Gözlemlenebilirlik backend seti (Compose'ta hangi araçlar) ve Aspire paket sürümleri | 0.5, 0.6, M14 |
 | SonarQube Cloud Free plan koşulları doğrulaması ve proje oluşturma izni | 0.8 |
 | Azure bölgesi, abonelik, yönetilen PostgreSQL/Redis/RabbitMQ/depolama ürünleri, IaC aracı, registry, GitHub→Azure kimlik doğrulaması | M20 başında |
-| Docker imaj deposunun konumu (şu an C ve D diskinde) | 0.5 öncesi, kullanıcı |

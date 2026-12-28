@@ -38,7 +38,7 @@ v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog,
 Demo yolu tamamlandı. Sıradaki: **M1 Identity ve Tenancy**; veritabanı ve paket seçimi kullanıcı onayı gerektirir.
 
 ## Kullanıcı onayı bekleyenler
-- Docker imaj deposunun H diskine taşınması veya mevcut konum için onay
+- M1 paketleri ve PostgreSQL imajı için kurulum onayı
 
 ## Alınan kararlar
 | Konu | Karar |

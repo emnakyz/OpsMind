@@ -46,8 +46,8 @@ Kök: `H:\PROJECTS_CLAUDE\OpsMindAI`
   `dotnet`, `npm`, `npx` ve Playwright komutlarından önce aynı PowerShell sürecinde
   `. ./eng/env.ps1` çalıştırılır; yazma konumlarını repo içindeki `.cache/` klasörüne yönlendirir.
   Global sistem ayarı değiştirilmez.
-- Docker imaj deposu H diskinde değildir (2026-12-28 kontrolü). Konum taşınana veya kullanıcı onay
-  verene kadar imaj indirilmez, container oluşturulmaz.
+- **Docker istisnası:** İmaj deposu C ve D diskindedir. Kullanıcı 2026-12-28'de Docker kullanımına bu hâliyle izin
+  verdi. Yeni imaj indirme yine kurulum onayına tabidir; kullanılmayan proje container'ları ve imajları biriktirilmez.
 - Claude Code'un oturum kayıtları ve geçici klasörü C diskindedir; proje bunu değiştiremez.
 
 ## Maliyet politikası (zorunlu, tüm ajanlar için)
