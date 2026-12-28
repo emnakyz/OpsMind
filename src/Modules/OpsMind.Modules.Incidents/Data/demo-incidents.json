@@ -1,0 +1,161 @@
+[
+  {
+    "tenantId": "6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10",
+    "incident": {
+      "id": "INC-2041",
+      "title": "Checkout requests are slow and fail with HTTP 503",
+      "service": "checkout-api",
+      "severity": "Critical",
+      "startedAtUtc": "2026-11-17T14:00:00Z",
+      "resolvedAtUtc": "2026-11-17T14:40:00Z"
+    },
+    "recordedCause": "Release 5.8.0 of checkout-api did not close its database connection when a discount code was rejected.",
+    "events": [
+      {"evidenceId": "INC-2041-E01", "timestampUtc": "2026-11-17T14:00:00Z", "kind": "Deployment", "source": "deploy-pipeline", "severity": "Info", "message": "Release 5.8.0 of checkout-api rolled out to checkout-api-1, checkout-api-2 and checkout-api-3.", "signals": ["deployment"]},
+      {"evidenceId": "INC-2041-E02", "timestampUtc": "2026-11-17T14:03:00Z", "kind": "Metric", "source": "checkout-api", "severity": "Info", "message": "Request rate is 410 per minute, normal for this hour.", "signals": ["traffic-normal"]},
+      {"evidenceId": "INC-2041-E03", "timestampUtc": "2026-11-17T14:06:00Z", "kind": "Alert", "source": "alert-manager", "severity": "Warning", "message": "95th percentile latency of checkout-api is 1.9 s (threshold 1.0 s).", "signals": ["latency-high"]},
+      {"evidenceId": "INC-2041-E04", "timestampUtc": "2026-11-17T14:07:00Z", "kind": "HumanAction", "source": "on-call engineer", "severity": "Info", "message": "Acknowledged the latency alert and started to investigate.", "signals": []},
+      {"evidenceId": "INC-2041-E05", "timestampUtc": "2026-11-17T14:08:00Z", "kind": "Log", "source": "checkout-api-2", "severity": "Warning", "message": "Payment step gave up: no answer from payment-gateway within 5 s.", "signals": ["payment-timeout"]},
+      {"evidenceId": "INC-2041-E06", "timestampUtc": "2026-11-17T14:09:00Z", "kind": "Log", "source": "checkout-api-1", "severity": "Warning", "message": "Payment step gave up: no answer from payment-gateway within 5 s.", "signals": ["payment-timeout"]},
+      {"evidenceId": "INC-2041-E07", "timestampUtc": "2026-11-17T14:10:00Z", "kind": "HumanAction", "source": "on-call engineer", "severity": "Info", "message": "Suspects the payment gateway and opened a ticket with the provider.", "signals": []},
+      {"evidenceId": "INC-2041-E08", "timestampUtc": "2026-11-17T14:12:00Z", "kind": "Metric", "source": "checkout-api-2", "severity": "Warning", "message": "Database connections in use: 62 of 100, up from 18 at 14:00.", "signals": ["db-pool-usage-rising"]},
+      {"evidenceId": "INC-2041-E09", "timestampUtc": "2026-11-17T14:14:00Z", "kind": "Alert", "source": "alert-manager", "severity": "Error", "message": "4% of checkout-api responses are HTTP 503.", "signals": ["http-5xx"]},
+      {"evidenceId": "INC-2041-E10", "timestampUtc": "2026-11-17T14:16:00Z", "kind": "Log", "source": "checkout-api-3", "severity": "Error", "message": "Could not get a database connection from the pool within 30 s.", "signals": ["db-pool-exhausted"]},
+      {"evidenceId": "INC-2041-E11", "timestampUtc": "2026-11-17T14:17:00Z", "kind": "Metric", "source": "checkout-api-2", "severity": "Error", "message": "Database connections in use: 100 of 100.", "signals": ["db-pool-exhausted"]},
+      {"evidenceId": "INC-2041-E12", "timestampUtc": "2026-11-17T14:18:00Z", "kind": "Metric", "source": "synthetic-probe", "severity": "Info", "message": "Direct probe of payment-gateway: 20 of 20 calls succeeded, median 120 ms.", "signals": ["payment-probe-healthy"]},
+      {"evidenceId": "INC-2041-E13", "timestampUtc": "2026-11-17T14:19:00Z", "kind": "Metric", "source": "orders-db-1", "severity": "Info", "message": "Database CPU is 24% with 6 running queries, both normal.", "signals": ["db-load-normal"]},
+      {"evidenceId": "INC-2041-E14", "timestampUtc": "2026-11-17T14:21:00Z", "kind": "Log", "source": "orders-db-1", "severity": "Warning", "message": "271 of 300 sessions from checkout-api are idle in an open transaction. The oldest was opened at 14:01.", "signals": ["db-connections-held-idle"]},
+      {"evidenceId": "INC-2041-E15", "timestampUtc": "2026-11-17T14:22:00Z", "kind": "Log", "source": "checkout-api-1", "severity": "Error", "message": "Payment call was never sent: the request waited 5 s for a database connection first.", "signals": ["payment-call-blocked-locally"]},
+      {"evidenceId": "INC-2041-E16", "timestampUtc": "2026-11-17T14:23:00Z", "kind": "Alert", "source": "alert-manager", "severity": "Critical", "message": "38% of checkout-api responses are HTTP 503.", "signals": ["http-5xx"]},
+      {"evidenceId": "INC-2041-E17", "timestampUtc": "2026-11-17T14:24:00Z", "kind": "HumanAction", "source": "on-call engineer", "severity": "Warning", "message": "Restarted checkout-api-2 to free its connections.", "signals": ["instance-restarted"]},
+      {"evidenceId": "INC-2041-E18", "timestampUtc": "2026-11-17T14:26:00Z", "kind": "Metric", "source": "checkout-api-2", "severity": "Info", "message": "Database connections in use: 9 of 100 after the restart.", "signals": []},
+      {"evidenceId": "INC-2041-E19", "timestampUtc": "2026-11-17T14:29:00Z", "kind": "Metric", "source": "checkout-api-2", "severity": "Warning", "message": "Database connections in use: 41 of 100 and rising again on release 5.8.0.", "signals": ["db-pool-usage-rising"]},
+      {"evidenceId": "INC-2041-E20", "timestampUtc": "2026-11-17T14:30:00Z", "kind": "HumanAction", "source": "incident commander", "severity": "Info", "message": "Approved the rollback of checkout-api to release 5.7.4.", "signals": []},
+      {"evidenceId": "INC-2041-E21", "timestampUtc": "2026-11-17T14:31:00Z", "kind": "Deployment", "source": "deploy-pipeline", "severity": "Warning", "message": "Rollback of checkout-api to release 5.7.4 started on all three instances.", "signals": ["rollback"]},
+      {"evidenceId": "INC-2041-E22", "timestampUtc": "2026-11-17T14:34:00Z", "kind": "Metric", "source": "checkout-api", "severity": "Info", "message": "Database connections in use are flat at 17 of 100 on every instance.", "signals": ["db-pool-recovered"]},
+      {"evidenceId": "INC-2041-E23", "timestampUtc": "2026-11-17T14:36:00Z", "kind": "Metric", "source": "checkout-api", "severity": "Info", "message": "HTTP 503 responses are at 0.1% and 95th percentile latency is 310 ms.", "signals": ["service-recovered"]},
+      {"evidenceId": "INC-2041-E24", "timestampUtc": "2026-11-17T14:38:00Z", "kind": "HumanAction", "source": "on-call engineer", "severity": "Info", "message": "Closed the ticket with the payment provider: no fault on their side.", "signals": []},
+      {"evidenceId": "INC-2041-E25", "timestampUtc": "2026-11-17T14:40:00Z", "kind": "Resolution", "source": "incident commander", "severity": "Info", "message": "Incident resolved. Checkout has been stable for six minutes on release 5.7.4.", "signals": []}
+    ]
+  },
+  {
+    "tenantId": "6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10",
+    "incident": {
+      "id": "INC-2010",
+      "title": "Search results are out of date",
+      "service": "search-indexer",
+      "severity": "Error",
+      "startedAtUtc": "2026-11-05T07:10:00Z",
+      "resolvedAtUtc": "2026-11-05T08:05:00Z"
+    },
+    "recordedCause": "Old index snapshots were never deleted and filled the disk of search-index-1.",
+    "events": [
+      {"evidenceId": "INC-2010-E01", "timestampUtc": "2026-11-05T07:10:00Z", "kind": "Alert", "source": "alert-manager", "severity": "Warning", "message": "Disk usage on search-index-1 is 91%.", "signals": ["disk-usage-high"]},
+      {"evidenceId": "INC-2010-E02", "timestampUtc": "2026-11-05T07:24:00Z", "kind": "Log", "source": "search-index-1", "severity": "Error", "message": "Index write failed: no space left on device.", "signals": ["disk-full"]},
+      {"evidenceId": "INC-2010-E03", "timestampUtc": "2026-11-05T07:26:00Z", "kind": "Metric", "source": "search-indexer", "severity": "Warning", "message": "The newest document in the index is 16 minutes old.", "signals": ["indexing-stalled"]},
+      {"evidenceId": "INC-2010-E04", "timestampUtc": "2026-11-05T07:45:00Z", "kind": "HumanAction", "source": "on-call engineer", "severity": "Info", "message": "Deleted expired index snapshots on search-index-1.", "signals": []},
+      {"evidenceId": "INC-2010-E05", "timestampUtc": "2026-11-05T08:05:00Z", "kind": "Resolution", "source": "on-call engineer", "severity": "Info", "message": "Incident resolved. Indexing has caught up.", "signals": []}
+    ]
+  },
+  {
+    "tenantId": "6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10",
+    "incident": {
+      "id": "INC-1987",
+      "title": "Partner API rejects all calls",
+      "service": "partner-api",
+      "severity": "Critical",
+      "startedAtUtc": "2026-10-28T00:01:00Z",
+      "resolvedAtUtc": "2026-10-28T00:48:00Z"
+    },
+    "recordedCause": "The TLS certificate of edge-gateway-1 expired because its renewal job was disabled.",
+    "events": [
+      {"evidenceId": "INC-1987-E01", "timestampUtc": "2026-10-28T00:01:00Z", "kind": "Log", "source": "edge-gateway-1", "severity": "Error", "message": "TLS handshake failed: the server certificate has expired.", "signals": ["certificate-expired"]},
+      {"evidenceId": "INC-1987-E02", "timestampUtc": "2026-10-28T00:03:00Z", "kind": "Alert", "source": "alert-manager", "severity": "Critical", "message": "97% of partner-api responses are HTTP 502.", "signals": ["http-5xx"]},
+      {"evidenceId": "INC-1987-E03", "timestampUtc": "2026-10-28T00:20:00Z", "kind": "HumanAction", "source": "on-call engineer", "severity": "Info", "message": "Found the certificate renewal job disabled since the last maintenance.", "signals": []},
+      {"evidenceId": "INC-1987-E04", "timestampUtc": "2026-10-28T00:41:00Z", "kind": "HumanAction", "source": "platform engineer", "severity": "Info", "message": "Issued and installed a new certificate on edge-gateway-1.", "signals": ["certificate-renewed"]},
+      {"evidenceId": "INC-1987-E05", "timestampUtc": "2026-10-28T00:48:00Z", "kind": "Resolution", "source": "on-call engineer", "severity": "Info", "message": "Incident resolved. Partner calls succeed again.", "signals": []}
+    ]
+  },
+  {
+    "tenantId": "6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10",
+    "incident": {
+      "id": "INC-1958",
+      "title": "Invoices cannot be opened at night",
+      "service": "billing-api",
+      "severity": "Error",
+      "startedAtUtc": "2026-10-12T02:05:00Z",
+      "resolvedAtUtc": "2026-10-12T02:40:00Z"
+    },
+    "recordedCause": "The nightly report job opened one database connection per customer and used up the shared pool.",
+    "events": [
+      {"evidenceId": "INC-1958-E01", "timestampUtc": "2026-10-12T02:05:00Z", "kind": "Metric", "source": "billing-api-1", "severity": "Warning", "message": "Database connections in use: 55 of 80, up from 12 at 02:00.", "signals": ["db-pool-usage-rising"]},
+      {"evidenceId": "INC-1958-E02", "timestampUtc": "2026-10-12T02:08:00Z", "kind": "Alert", "source": "alert-manager", "severity": "Warning", "message": "95th percentile latency of billing-api is 3.2 s (threshold 1.0 s).", "signals": ["latency-high"]},
+      {"evidenceId": "INC-1958-E03", "timestampUtc": "2026-10-12T02:11:00Z", "kind": "Log", "source": "billing-api-1", "severity": "Error", "message": "Could not get a database connection from the pool within 30 s.", "signals": ["db-pool-exhausted"]},
+      {"evidenceId": "INC-1958-E04", "timestampUtc": "2026-10-12T02:15:00Z", "kind": "Deployment", "source": "deploy-pipeline", "severity": "Info", "message": "Scheduled release 3.2.1 of billing-api rolled out to billing-api-1.", "signals": ["deployment"]},
+      {"evidenceId": "INC-1958-E05", "timestampUtc": "2026-10-12T02:22:00Z", "kind": "Log", "source": "billing-db-1", "severity": "Warning", "message": "74 of 80 sessions belong to the nightly report job and are running queries.", "signals": ["db-connections-held-by-batch-job"]},
+      {"evidenceId": "INC-1958-E06", "timestampUtc": "2026-10-12T02:28:00Z", "kind": "HumanAction", "source": "on-call engineer", "severity": "Warning", "message": "Stopped the nightly report job.", "signals": ["batch-job-stopped"]},
+      {"evidenceId": "INC-1958-E07", "timestampUtc": "2026-10-12T02:40:00Z", "kind": "Resolution", "source": "on-call engineer", "severity": "Info", "message": "Incident resolved. Connections in use are back to 12 of 80.", "signals": []}
+    ]
+  },
+  {
+    "tenantId": "6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10",
+    "incident": {
+      "id": "INC-1920",
+      "title": "Payments fail during provider outage",
+      "service": "checkout-api",
+      "severity": "Critical",
+      "startedAtUtc": "2026-09-24T18:20:00Z",
+      "resolvedAtUtc": "2026-09-24T19:15:00Z"
+    },
+    "recordedCause": "The payment gateway provider had an outage in its authorization service.",
+    "events": [
+      {"evidenceId": "INC-1920-E01", "timestampUtc": "2026-09-24T18:20:00Z", "kind": "Log", "source": "checkout-api-1", "severity": "Warning", "message": "Payment step gave up: no answer from payment-gateway within 5 s.", "signals": ["payment-timeout"]},
+      {"evidenceId": "INC-1920-E02", "timestampUtc": "2026-09-24T18:22:00Z", "kind": "Alert", "source": "alert-manager", "severity": "Warning", "message": "95th percentile latency of checkout-api is 5.4 s (threshold 1.0 s).", "signals": ["latency-high"]},
+      {"evidenceId": "INC-1920-E03", "timestampUtc": "2026-09-24T18:27:00Z", "kind": "Metric", "source": "synthetic-probe", "severity": "Error", "message": "Direct probe of payment-gateway: 3 of 20 calls succeeded.", "signals": ["payment-gateway-degraded"]},
+      {"evidenceId": "INC-1920-E04", "timestampUtc": "2026-09-24T18:35:00Z", "kind": "HumanAction", "source": "on-call engineer", "severity": "Warning", "message": "Switched payments to the retry queue.", "signals": ["payments-queued"]},
+      {"evidenceId": "INC-1920-E05", "timestampUtc": "2026-09-24T19:15:00Z", "kind": "Resolution", "source": "incident commander", "severity": "Info", "message": "Incident resolved. The provider recovered and the queue is empty.", "signals": []}
+    ]
+  },
+  {
+    "tenantId": "6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10",
+    "incident": {
+      "id": "INC-1873",
+      "title": "Order history pages time out",
+      "service": "orders-api",
+      "severity": "Error",
+      "startedAtUtc": "2026-09-03T09:30:00Z",
+      "resolvedAtUtc": "2026-09-03T10:12:00Z"
+    },
+    "recordedCause": "Release 2.4.0 of orders-api did not close its database connection after an export was cancelled.",
+    "events": [
+      {"evidenceId": "INC-1873-E01", "timestampUtc": "2026-09-03T09:30:00Z", "kind": "Deployment", "source": "deploy-pipeline", "severity": "Info", "message": "Release 2.4.0 of orders-api rolled out to orders-api-1 and orders-api-2.", "signals": ["deployment"]},
+      {"evidenceId": "INC-1873-E02", "timestampUtc": "2026-09-03T09:41:00Z", "kind": "Alert", "source": "alert-manager", "severity": "Warning", "message": "95th percentile latency of orders-api is 2.6 s (threshold 1.0 s).", "signals": ["latency-high"]},
+      {"evidenceId": "INC-1873-E03", "timestampUtc": "2026-09-03T09:44:00Z", "kind": "Metric", "source": "orders-api-1", "severity": "Warning", "message": "Database connections in use: 47 of 60, up from 11 at 09:30.", "signals": ["db-pool-usage-rising"]},
+      {"evidenceId": "INC-1873-E04", "timestampUtc": "2026-09-03T09:50:00Z", "kind": "Log", "source": "orders-api-1", "severity": "Error", "message": "Could not get a database connection from the pool within 30 s.", "signals": ["db-pool-exhausted"]},
+      {"evidenceId": "INC-1873-E05", "timestampUtc": "2026-09-03T09:55:00Z", "kind": "Log", "source": "orders-db-1", "severity": "Warning", "message": "104 of 120 sessions from orders-api are idle in an open transaction.", "signals": ["db-connections-held-idle"]},
+      {"evidenceId": "INC-1873-E06", "timestampUtc": "2026-09-03T10:02:00Z", "kind": "Deployment", "source": "deploy-pipeline", "severity": "Warning", "message": "Rollback of orders-api to release 2.3.7 started.", "signals": ["rollback"]},
+      {"evidenceId": "INC-1873-E07", "timestampUtc": "2026-09-03T10:07:00Z", "kind": "Metric", "source": "orders-api", "severity": "Info", "message": "Database connections in use are flat at 11 of 60 on both instances.", "signals": ["db-pool-recovered"]},
+      {"evidenceId": "INC-1873-E08", "timestampUtc": "2026-09-03T10:12:00Z", "kind": "Resolution", "source": "on-call engineer", "severity": "Info", "message": "Incident resolved. Order history loads normally.", "signals": []}
+    ]
+  },
+  {
+    "tenantId": "b2d94c1e-3a68-4f57-8e21-90c7d5a3f682",
+    "incident": {
+      "id": "INC-3007",
+      "title": "Bookings cannot be confirmed",
+      "service": "booking-api",
+      "severity": "Error",
+      "startedAtUtc": "2026-10-30T11:00:00Z",
+      "resolvedAtUtc": "2026-10-30T11:38:00Z"
+    },
+    "recordedCause": "Release 1.9.0 of booking-api did not close its database connection when a room was no longer available.",
+    "events": [
+      {"evidenceId": "INC-3007-E01", "timestampUtc": "2026-10-30T11:00:00Z", "kind": "Deployment", "source": "deploy-pipeline", "severity": "Info", "message": "Release 1.9.0 of booking-api rolled out to booking-api-1.", "signals": ["deployment"]},
+      {"evidenceId": "INC-3007-E02", "timestampUtc": "2026-10-30T11:09:00Z", "kind": "Metric", "source": "booking-api-1", "severity": "Warning", "message": "Database connections in use: 33 of 40, up from 6 at 11:00.", "signals": ["db-pool-usage-rising"]},
+      {"evidenceId": "INC-3007-E03", "timestampUtc": "2026-10-30T11:13:00Z", "kind": "Log", "source": "booking-api-1", "severity": "Error", "message": "Could not get a database connection from the pool within 30 s.", "signals": ["db-pool-exhausted"]},
+      {"evidenceId": "INC-3007-E04", "timestampUtc": "2026-10-30T11:18:00Z", "kind": "Log", "source": "booking-db-1", "severity": "Warning", "message": "35 of 40 sessions from booking-api are idle in an open transaction.", "signals": ["db-connections-held-idle"]},
+      {"evidenceId": "INC-3007-E05", "timestampUtc": "2026-10-30T11:26:00Z", "kind": "Deployment", "source": "deploy-pipeline", "severity": "Warning", "message": "Rollback of booking-api to release 1.8.5 started.", "signals": ["rollback"]},
+      {"evidenceId": "INC-3007-E06", "timestampUtc": "2026-10-30T11:38:00Z", "kind": "Resolution", "source": "on-call engineer", "severity": "Info", "message": "Incident resolved. Bookings are confirmed again.", "signals": []}
+    ]
+  }
+]

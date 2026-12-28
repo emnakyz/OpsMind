@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\OpsMind.BuildingBlocks\OpsMind.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+  <!-- The rules are tested on small synthetic timelines that the demo data does not contain. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpsMind.Modules.Incidents.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data\demo-incidents.json" LogicalName="demo-incidents.json" />
+  </ItemGroup>
+
+</Project>

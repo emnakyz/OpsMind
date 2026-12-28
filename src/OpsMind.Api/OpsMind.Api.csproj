@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\OpsMind.Modules.Incidents\OpsMind.Modules.Incidents.csproj" />
+    <ProjectReference Include="..\OpsMind.BuildingBlocks\OpsMind.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

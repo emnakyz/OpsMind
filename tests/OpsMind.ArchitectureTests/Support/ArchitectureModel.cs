@@ -6,22 +6,27 @@ namespace OpsMind.ArchitectureTests.Support;
 
 internal static class ArchitectureModel
 {
+    public const string ApiName = "OpsMind.Api";
     public const string BuildingBlocksName = "OpsMind.BuildingBlocks";
     public const string IdentityName = "OpsMind.Modules.Identity";
+    public const string IncidentsName = "OpsMind.Modules.Incidents";
     public const string TenancyName = "OpsMind.Modules.Tenancy";
 
     // The marker types are the compile-time anchor for each assembly; loading by assembly name string would survive a rename silently.
+    public static readonly Assembly ApiAssembly = typeof(OpsMind.Api.AssemblyMarker).Assembly;
     public static readonly Assembly BuildingBlocksAssembly = typeof(OpsMind.BuildingBlocks.AssemblyMarker).Assembly;
     public static readonly Assembly IdentityAssembly = typeof(OpsMind.Modules.Identity.AssemblyMarker).Assembly;
+    public static readonly Assembly IncidentsAssembly = typeof(OpsMind.Modules.Incidents.AssemblyMarker).Assembly;
     public static readonly Assembly TenancyAssembly = typeof(OpsMind.Modules.Tenancy.AssemblyMarker).Assembly;
 
     // Declared before the lazy members below that use them: static initializers run in textual order.
-    public static readonly IReadOnlyList<Assembly> ProductionAssemblies = [BuildingBlocksAssembly, IdentityAssembly, TenancyAssembly];
+    public static readonly IReadOnlyList<Assembly> ProductionAssemblies =
+        [ApiAssembly, BuildingBlocksAssembly, IdentityAssembly, IncidentsAssembly, TenancyAssembly];
 
-    public static readonly IReadOnlyList<Assembly> ModuleAssemblies = [IdentityAssembly, TenancyAssembly];
+    public static readonly IReadOnlyList<Assembly> ModuleAssemblies = [IdentityAssembly, IncidentsAssembly, TenancyAssembly];
 
     private static readonly Lazy<Architecture> _loadedArchitecture = new(() =>
-        new ArchLoader().LoadAssemblies(BuildingBlocksAssembly, IdentityAssembly, TenancyAssembly).Build());
+        new ArchLoader().LoadAssemblies([.. ProductionAssemblies]).Build());
 
     private static readonly Lazy<ReferenceGraph> _productionGraph = new(() =>
         ReferenceGraph.Build(ProductionAssemblies, SolutionLayout.LoadSourceProjects()));

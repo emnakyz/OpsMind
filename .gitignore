@@ -527,3 +527,6 @@ CLAUDE.local.md
 # Repository-local caches (eng/env.ps1) and live agent dashboard state
 .cache/
 .agent-dashboard/
+
+# Built web client
+src/OpsMind.Api/wwwroot/

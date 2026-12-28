@@ -40,6 +40,21 @@ public sealed class ArchitectureRulesTests
             .Check(ArchitectureModel.LoadedArchitecture);
     }
 
+    // The host is the composition root: it may use every module, and nothing may use it.
+    [Fact]
+    public void Nothing_depends_on_the_api_host()
+    {
+        var others = ArchitectureModel.ProductionAssemblies.Where(assembly => assembly != ArchitectureModel.ApiAssembly).ToList();
+
+        foreach (var assembly in others)
+        {
+            AssertNoReferences(ArchitectureModel.NameOf(assembly), [ArchitectureModel.ApiAssembly]);
+        }
+
+        NoInheritanceFrom(others, [ArchitectureModel.ApiAssembly])
+            .Check(ArchitectureModel.LoadedArchitecture);
+    }
+
     [Fact]
     public void Assembly_reference_graph_has_no_cycles()
     {

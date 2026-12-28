@@ -49,15 +49,15 @@ Out of scope:
 | Area | Current state | Planned |
 |---|---|---|
 | Authentication and authorization | None | M1 |
-| Tenant isolation | None | M1 |
+| Tenant isolation | Queries filter by tenant and tests cover it, but the tenant is a fixed demo value, not an authenticated identity | M1 |
 | Document upload validation | No upload feature | M4 |
 | Access control on retrieved documents | No retrieval feature | M5 |
 | Human approval for tool calls | No tool feature | M10 |
-| Prompt injection defenses, secret and personal data redaction, rate limits | None | M13 |
-| Secret scanning and dependency scanning in CI | No CI | M0, step 0.8 |
+| Prompt injection defenses, secret and personal data redaction, token budgets | None. A basic request rate limit per client address exists | M13 |
 
-What exists today: a NuGet vulnerability audit that fails the restore, ignore rules for common secret files, and
-architecture tests for module boundaries.
+What exists today: a NuGet vulnerability audit that fails the restore, a secret scan of the full history in CI,
+ignore rules for common secret files, architecture tests for module boundaries, and API defaults such as loopback
+binding, host filtering and size limits.
 
 The [threat model](docs/security/threat-model.md) describes the planned controls. The milestones are defined in the
 [roadmap](docs/progress/roadmap.md) (in Turkish).

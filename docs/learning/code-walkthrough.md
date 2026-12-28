@@ -75,3 +75,28 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
   commit'ten önce kuruldu ve `git check-ignore` ile pozitif ve negatif örneklerle test edildi.
 - **Bilinen sınırlar:** `.gitignore`, secret'ı içerik olarak taramaz; yalnızca yol kalıplarına bakar.
   Commit öncesi diff incelemesi (`CLAUDE.md` Secret yönetimi) gereklidir.
+
+### Adım 0.4 (D1) — API host
+- **Amaç:** Güvenli varsayılanlarla çalışan ilk uygulama.
+- **Önemli dosyalar:** `src/OpsMind.Api/ApiHost.cs`, `SecurityHeadersMiddleware.cs`, `IncidentEndpoints.cs`.
+- **Kod akışı:** `Program` yalnızca `ApiHost.Build(args).RunAsync()` çağırır. Kurma ile çalıştırma ayrı olduğu
+  için testler gerçek Kestrel host'unu boş bir portta başlatır; `WebApplicationFactory` paketi gerekmez.
+- **Karar ve gerekçe:**
+  - Güvenlik başlıkları `OnStarting` içinde yazılır, çünkü exception handler yanıt başlıklarını temizler.
+  - `StatusCodeSelector`, Kestrel'in istemci hatası istisnalarını (ör. büyük gövde, 413) 500'e çevirmeyi önler.
+    Bu hatayı test yakaladı.
+  - Serilog istek logu yalnızca metot, yol, durum ve süreyi yazar; query string ve gövde yazılmaz.
+  - Tenant istekten değil configuration'dan gelir; M1'de kimlikten gelecek.
+- **Bilinen sınırlar:** Authentication yok, yalnızca loopback. Rate limit tek süreç içindir.
+
+### D2, D3 — Incidents modülü ve Incident Replay API'si
+- **Amaç:** "O an ne bilinebilirdi?" sorusuna kanıtla cevap veren analiz.
+- **Önemli dosyalar:** `IncidentAnalyzer.cs`, `HypothesisRules.cs`, `Data/demo-incidents.json`.
+- **Kod akışı:** Zaman kesimi `Analyze` içinde tek yerde yapılır; kurallar tam zaman çizelgesini hiç görmez.
+  Her hipotez tetikleyici sinyalle açılır, gerekli kanıtlar tamamlanınca `Supported`, çelişen kanıtla
+  `Contradicted` olur. Sistem değiştiren adım yalnızca desteklenen neden için önerilir.
+- **Mülakatta savunulabilecek noktalar:** Güven yüzdesi yerine destekleyen, çelişen ve eksik kanıt listelenir.
+  Başka tenant'ın kaydı, var olmayan kayıtla aynı 404 yanıtını verir (test).
+- **Zaman kuralları:** Suçlanan değişiklik ilk belirtiden önce olmalıdır. Yalnızca o anı anlatan kanıt (sağlıklı probe)
+  ancak soru açıkken çelişki sayılır. Bu iki kural bağımsız kalite incelemesinde bulunan hatalardan çıktı.
+- **Bilinen sınırlar:** İki kural var; sinyaller veride elle etiketli ve servis adı taşımaz; veri bellekte.

@@ -32,11 +32,10 @@
   yönlendirmesi ve `AGENT_DASHBOARD.html` paneli eklendi (tamamlandı)
 
 ## Sıradaki iş
-v0.1.0 demo yolu (`roadmap.md`, D1–D6). Üzerinde çalışılan: **D1 (0.4 API host)** ve **D2 (Incidents modülü)**.
+v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog, OpenAPI), **D2** (Incidents modülü),
+**D3** (Incident API'si), **D5** (CI). Üzerinde çalışılan: **D4 (Incident Replay web ekranı)**.
 
 ## Kullanıcı onayı bekleyenler
-- Paket kurulumu: `Serilog.AspNetCore` 10.0.0, `Microsoft.AspNetCore.OpenApi` 10.0.16, React 19.3.1, Vite 8.4.6,
-  TypeScript 7.1.2, Playwright 1.66.1
 - Docker imaj deposunun H diskine taşınması veya mevcut konum için onay
 - Lisans seçimi ve public yayın
 
@@ -57,6 +56,7 @@ v0.1.0 demo yolu (`roadmap.md`, D1–D6). Üzerinde çalışılan: **D1 (0.4 API
 | Docker Compose | IDE'den bağımsız taşınabilir çalıştırma, demo/deployment. Aynı servis tanımı Aspire ile tekrarlanmaz; ayrı ADR'ler |
 | React iskeleti | İlk çalışan API (M1) sonrası M2'de: shell, routing, API bağlantısı |
 | 50 AI özelliği | Aday liste; değer/risk/maliyet değerlendirmesi sonrası, ADR ile `Not implemented` da olabilir |
+| Onaylı paketler (2026-12-28) | `Serilog.AspNetCore` 10.0.0, `Microsoft.AspNetCore.OpenApi` 10.0.16, `react`/`react-dom` 19.3.1, `vite` 8.4.6, `@vitejs/plugin-react` 6.4.0, `typescript` 7.1.2, `@types/react` 19.3.4, `@types/react-dom` 19.3.0, `@playwright/test` 1.66.1 |
 | Telemetri | `eng/env.ps1` .NET CLI ve MTP telemetrisini süreç seviyesinde kapatır, HTTPS geliştirme sertifikası üretimini engeller |
 | IDE | .NET 10 için Visual Studio 2022 resmi olarak yeterli değil. Başlangıçta Claude Code + .NET CLI; VS 2026 veya alternatif IDE ayrıca değerlendirilecek |
 | Node | Kurulu Node 20.19 seçilen Vite 8 sürümünün gereksinimini karşılıyor; demo için yükseltme yok |
@@ -71,7 +71,7 @@ v0.1.0 demo yolu (`roadmap.md`, D1–D6). Üzerinde çalışılan: **D1 (0.4 API
 | Test yığını (0.3) | `xunit.v3` 4.0.1 (Microsoft.Testing.Platform v2) ve `TngTech.ArchUnitNET.xUnitV3` 0.13.4. Hepsi stable, deprecated değil, güvenlik kaydı yok (NuGet metadata ve vulnerability DB ile doğrulandı). `xunit` v2 deprecated olduğu için seçilmedi. VSTest paketleri (`xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`) kullanılmıyor |
 | Test runner | `global.json` içinde `"test": { "runner": "Microsoft.Testing.Platform" }`. MTP modunda tüm test projeleri MTP kullanmalı |
 | NuGet Audit | `Directory.Build.props`: `NuGetAudit=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=low`. `TreatWarningsAsErrors` ile `NU1900`–`NU1905` hata olur (fail-closed). Bu kodlar `NoWarn`/`WarningsNotAsErrors`/`NuGetAuditSuppress` ile bastırılmaz; gerekirse ADR ve kullanıcı onayı |
-| Assembly marker | Her üretim projesinde (`src/OpsMind.BuildingBlocks`, `src/Modules/OpsMind.Modules.Identity`, `src/Modules/OpsMind.Modules.Tenancy`) kendi namespace'i altında boş `public static class AssemblyMarker;` (`AssemblyMarker.cs`). `InternalsVisibleTo` kullanılmaz; üretim `.csproj` dosyalarında test projesine özel ayar yoktur. Testler assembly'leri bu public marker türleri üzerinden yükler; boş assembly'de tip bulunmasını sağlar |
+| Assembly marker | Her üretim projesinde (`src/OpsMind.BuildingBlocks`, `src/Modules/OpsMind.Modules.Identity`, `src/Modules/OpsMind.Modules.Tenancy`) kendi namespace'i altında boş `public static class AssemblyMarker;` (`AssemblyMarker.cs`). `InternalsVisibleTo` yalnızca bir modülün kendi test projesine verilir (ilk kullanım: Incidents); üretim `.csproj` dosyalarında test projesine özel ayar yoktur. Testler assembly'leri bu public marker türleri üzerinden yükler; boş assembly'de tip bulunmasını sağlar |
 | Mimari kurallar (0.3) | 6 test = 6 kural: BuildingBlocks→Modules yok; Identity→Tenancy yok; Tenancy→Identity yok; döngü yok (assembly referans grafiği üzerinde DFS); modüller yalnızca BuildingBlocks'a bağlı; testler sahte biçimde başarılı olamaz (assembly kümesi solution ile eşit, her assembly tip içerir, kural motoru ihlali bulur ve boş seçimde başarısız olur, DFS sentetik döngüyü bulur). Her kural iki bağımsız katmanda doğrulanır: (1) referans grafiği (csproj ProjectReference + assembly metadata), (2) ArchUnitNET kalıtım/arayüz kuralı `NotBeAssignableTo` |
 | Debug ve Release | Architecture testleri Debug ve Release'te aynı şekilde çalışır (her ikisinde 6/6). ArchUnitNET açık hatası #498 yalnızca `NotDependOnAny` değerlendirmesini etkiler: optimize edilmiş derlemede `async` metot gövdesindeki bağımlılıklar mimariden kayboluyor. Bu yüzden `NotDependOnAny` kullanılmaz. Senkron gövde bağımlılığı ve `NotBeAssignableTo` Debug/Release'te aynı sonucu verir (scratchpad deneyiyle doğrulandı). `async` gövdedeki kullanım assembly metadata referansı ve csproj `ProjectReference` ile yakalanır. Kasıtlı ihlal denemesinde (scratchpad kopyası) iki yapılandırmada da aynı 2 test kırmızı oldu. Koşullu, atlanan veya yapılandırmaya özel test yok; CI'ın Debug'a zorlanması gerekmez |
 | `.gitignore` | .NET şablonu + proje kalıpları (secret, sertifika/anahtar dahil `*.snk`, frontend, test, Docker volume, model, Claude Code yerel dosyaları). `.env.example`, `appsettings.json` ve kök `CLAUDE.md` izlenir. `.vscode/` yalnızca `settings`, `extensions`, `launch`, `tasks` JSON dosyaları izlenir |
@@ -103,11 +103,11 @@ v0.1.0 demo yolu (`roadmap.md`, D1–D6). Üzerinde çalışılan: **D1 (0.4 API
 - [x] 0.3 Architecture test (modül sınırları): Debug/Release 6/6 test başarılı, `a2306e8` ile commit ve push edildi
 - [x] 0.3b Doküman senkronu ve `/opsmind-step` skill hazırlığı (commit ve push edildi)
 - [x] 0.3c Ürün mimarisi ve yol haritası: ADR 0001–0005 ve roadmap
-- [ ] 0.4 API host, Serilog, health endpoint'leri
+- [x] 0.4 API host, Serilog, OpenAPI, health endpoint'leri
 - [ ] 0.5 Docker Compose (önce ADR): PostgreSQL/pgvector, Redis, RabbitMQ, MinIO, Seq
 - [ ] 0.6 Aspire AppHost ve OpenTelemetry (önce ADR)
 - [ ] 0.7 Testcontainers ile ilk integration test
-- [ ] 0.8 GitHub Actions CI
+- [x] 0.8 GitHub Actions CI (SonarQube Cloud hariç; hesap ve token gerektirir)
 - [ ] 0.9 M0 kabul doğrulaması
 
 ## Açık konular

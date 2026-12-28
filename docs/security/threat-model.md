@@ -12,6 +12,8 @@ protection that exists today. See [SECURITY.md](../../SECURITY.md) for how to re
 |---|---|---|
 | NuGet vulnerability audit | `Directory.Build.props` | Covers direct and transitive NuGet packages with a known advisory. It does not detect a malicious package without one. |
 | Secret file patterns | `.gitignore` | Stops common files such as `.env`, `secrets.json` and private keys. It does not detect a secret typed into a tracked file. |
+| API host defaults | `src/OpsMind.Api` | Loopback address, host filtering, rate limit, body size limit, security headers, errors without internal details. They do not replace authentication. Requests that Kestrel or host filtering rejects never reach the application, so they carry no security headers and are not rate limited. |
+| CI pipeline | `.github/workflows/ci.yml` | Secret scan of the full history with gitleaks, actions pinned to a commit, read-only token. It finds a secret after it was pushed, not before. |
 | Module boundary tests | `tests/OpsMind.ArchitectureTests` | Check dependencies between modules. They do not check authorization or tenant filters. |
 
 ## Assets
@@ -44,7 +46,7 @@ Status values: **Not started**, **Partial** (some control exists) and **Done** (
 
 | # | Threat | Planned control | OWASP reference | Milestone | Status |
 |---|---|---|---|---|---|
-| T1 | A user reads or changes another tenant's data by changing an identifier or through a query without a tenant filter | Tenant taken from the authenticated identity, never from request input. Tenant filter on every query. Records of another tenant return 404. Isolation tests. | ASVS V8; A01:2025 | M1 | Not started |
+| T1 | A user reads or changes another tenant's data by changing an identifier or through a query without a tenant filter | Tenant filter, 404 behavior and isolation tests exist for incidents, with a fixed demo tenant. Next: tenant taken from the authenticated identity, never from request input. Tenant filter on every query. Records of another tenant return 404. Isolation tests. | ASVS V8; A01:2025 | M1 | Partial |
 | T2 | An anonymous caller uses the API | Authentication on every endpoint by default, with explicit exceptions such as health checks | ASVS V6; A07:2025 | M1 | Not started |
 | T3 | A malicious upload exhausts resources, escapes its storage path or exploits a parser | Size, type and page limits; content check instead of trusting the extension; decompression limits; generated storage names; parsing in the worker with a timeout | ASVS V5; A06:2025, A10:2025 | M4 (screenshots: M16) | Not started |
 | T4 | Retrieval returns chunks the user may not read, or a cached answer crosses tenants | Tenant and document access filters inside the search query, before ranking. Deleting a document removes its chunks and embeddings. Cache keys include tenant and access scope. | ASVS V8; LLM09:2026, LLM02:2026 | M5 (cache: M15) | Not started |
@@ -53,9 +55,9 @@ Status values: **Not started**, **Partial** (some control exists) and **Done** (
 | T7 | Model output runs as script in the browser, or reaches a query, command or URL | Validate output against a schema. Render it as text or sanitized Markdown without remote images. Never build SQL or shell commands from it. | ASVS V1, V3; A05:2025; LLM10:2026 | M3 (schema), M7 (rendering) | Not started |
 | T8 | A model triggers a harmful action, or an approval is reused for different arguments | Tool allowlist with narrow permissions. Human approval bound to user, tenant, tool and exact arguments; single use, with expiry. Authorization checked again at execution. Audit record. | ASVS V2, V8; LLM03:2026 | M10 (MCP: M12) | Not started |
 | T9 | Secrets or personal data reach logs, traces or the model provider | Structured logs without request bodies, prompts or document text by default. Redaction before logging and before provider calls, with tests. | ASVS V14, V16; A09:2025; LLM02:2026 | M13 (safe log defaults: M0, step 0.4) | Not started |
-| T10 | A user or a loop causes excessive cost or load | Rate limits, token budgets per tenant, limits on input size and agent steps, timeouts | ASVS V2; LLM06:2026 | M13 | Not started |
-| T11 | A vulnerable or malicious dependency, build action or image enters the product | NuGet audit (exists). Dependency and secret scanning in CI, build actions pinned to a commit, least-privilege workflow tokens, npm lock file, images pinned by digest. | ASVS V15; A03:2025, A08:2025; LLM04:2026 | M0, step 0.8 | Partial |
-| T12 | A credential is committed to the repository | Ignore patterns (exist). User Secrets or environment variables in development. Secret scanning in CI and push protection on GitHub. | ASVS V13; A02:2025 | M0, step 0.8 | Partial |
+| T10 | A user or a loop causes excessive cost or load | Request rate limit per client address and a 1 MB body limit (exist, tested). Token budgets per tenant, limits on agent steps, timeouts. | ASVS V2; LLM06:2026 | M13 | Partial |
+| T11 | A vulnerable or malicious dependency, build action or image enters the product | NuGet audit, build actions pinned to a commit and least-privilege workflow tokens (exist). npm lock file, images pinned by digest. | ASVS V15; A03:2025, A08:2025; LLM04:2026 | M0, step 0.8 | Partial |
+| T12 | A credential is committed to the repository | Ignore patterns and secret scanning in CI (exist). User Secrets or environment variables in development. Push protection on GitHub. | ASVS V13; A02:2025 | M0, step 0.8 | Partial |
 | T13 | A module bypasses another module's access checks | Modules depend only on `BuildingBlocks` (tested). Internal types stay `internal` (not tested yet). | ASVS V15; A06:2025 | M0 | Partial |
 
 ## Order of work

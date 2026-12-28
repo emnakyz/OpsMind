@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="OpsMind: replay an incident with only the evidence you had at the time">
+  <rect width="1280" height="640" fill="#101716"/>
+  <g transform="translate(96 88) scale(1.25)"><g>
+    <circle cx="64" cy="18" r="6.5" fill="#12a58c"/>
+    <circle cx="87" cy="24.16" r="6.5" fill="#12a58c"/>
+    <circle cx="103.84" cy="41" r="6.5" fill="#12a58c"/>
+    <circle cx="110" cy="64" r="6.5" fill="#12a58c"/>
+    <circle cx="103.84" cy="87" r="6.5" fill="#12a58c"/>
+    <circle cx="87" cy="103.84" r="6.5" fill="#12a58c"/>
+    <circle cx="64" cy="110" r="6.5" fill="#12a58c"/>
+    <circle cx="41" cy="103.84" r="6.5" fill="#12a58c"/>
+    <circle cx="18" cy="64" r="4" fill="#12a58c" fill-opacity=".32"/>
+    <circle cx="24.16" cy="41" r="4" fill="#12a58c" fill-opacity=".32"/>
+    <circle cx="41" cy="24.16" r="4" fill="#12a58c" fill-opacity=".32"/>
+    <path d="M64 64L24.16 87" stroke="#f0a43a" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="24.16" cy="87" r="9" fill="#f0a43a"/>
+    <circle cx="64" cy="64" r="9" fill="#f0a43a"/>
+  </g></g>
+  <g font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" fill="#e4ece9">
+    <text x="284" y="196" font-size="92" font-weight="650" letter-spacing="-2">OpsMind</text>
+    <text x="96" y="338" font-size="46">Replay an incident with only the evidence</text>
+    <text x="96" y="396" font-size="46">you had at the time.</text>
+  </g>
+  <g transform="translate(96 508)">
+    <path d="M0 0H1088" stroke="#2b3835" stroke-width="6" stroke-linecap="round"/>
+    <path d="M0 0H700" stroke="#12a58c" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="0" cy="0" r="11" fill="#12a58c"/>
+    <circle cx="122.5" cy="0" r="11" fill="#12a58c"/>
+    <circle cx="201.25" cy="0" r="11" fill="#12a58c"/>
+    <circle cx="332.5" cy="0" r="11" fill="#12a58c"/>
+    <circle cx="437.5" cy="0" r="11" fill="#12a58c"/>
+    <circle cx="525" cy="0" r="11" fill="#12a58c"/>
+    <circle cx="651" cy="0" r="11" fill="#12a58c"/>
+    <circle cx="752.5" cy="0" r="7" fill="#3f524d"/>
+    <circle cx="875" cy="0" r="7" fill="#3f524d"/>
+    <circle cx="953.75" cy="0" r="7" fill="#3f524d"/>
+    <circle cx="1067.5" cy="0" r="7" fill="#3f524d"/>
+    <path d="M700 -44V44" stroke="#f0a43a" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="700" cy="-44" r="11" fill="#f0a43a"/>
+  </g>
+</svg>

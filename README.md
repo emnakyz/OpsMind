@@ -1,3 +1,5 @@
+<img src="docs/assets/logo.svg" alt="" width="96" height="96">
+
 # OpsMind
 
 OpsMind is an AI-assisted incident analysis and knowledge platform for IT operations teams.
@@ -7,20 +9,19 @@ new ones, and every analysis points to the evidence behind it. The interactive *
 move along an incident's timeline. The analysis shown at time T uses only evidence that was available at T,
 so you can see what could have been known at each moment, without hindsight.
 
-> **Project status:** early development. The repository currently contains the solution skeleton and its
-> enforced module boundaries. There is no runnable application yet.
+> **Project status:** early development. The Incident Replay API runs locally with synthetic data. There is no
+> web screen, no authentication and no language model yet, so do not expose it to a network.
 
 ## Features
 
 | Area | What it covers | Status |
 |---|---|---|
-| Solution skeleton | .NET 10 solution with a shared building-blocks project and two module projects (Identity, Tenancy) that contain no features yet | Working |
+| Incident Replay API | Timeline, analysis as of any moment, turning points and similar past incidents. Rule-based: it does not call a language model and knows two causes | Working (demo data) |
+| API host | Health endpoints, structured logs, OpenAPI document, rate limit, body size limit, security headers | Working |
 | Module boundaries | Architecture tests that fail when a module depends on another module, or when a new project is left out of the checks | Working |
 | Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
-| API host | ASP.NET Core host with health endpoints and safe defaults | In development |
-| Incidents module | Incident Replay, rule-based analysis and similar incidents. This first version does not call a language model | In development |
+| Continuous integration | Build and test in Debug and Release, NuGet audit, secret scan of the full history | Working |
 | Incident Replay web screen | React + TypeScript timeline, using synthetic data | Planned (v0.1.0) |
-| Continuous integration | Build, test, secret and dependency scanning | Planned (v0.1.0) |
 | Identity and tenancy | Authentication, authorization, tenant isolation | Planned (M1) |
 | AI provider abstraction | Provider chosen by configuration, streamed answers | Planned (M3) |
 | Knowledge base | Document ingestion, retrieval, answers with citations | Planned (M4 to M6) |
@@ -38,10 +39,10 @@ never on each other.
 ```mermaid
 flowchart TB
     web["React web client<br/>(planned)"]
-    api["API host<br/>(in development)"]
+    api["API host<br/>(exists)"]
 
     subgraph modules["Modules"]
-        incidents["Incidents<br/>(in development)"]
+        incidents["Incidents<br/>(exists, demo data)"]
         identity["Identity<br/>(project exists, no features)"]
         tenancy["Tenancy<br/>(project exists, no features)"]
         later["Knowledge, Documents, Retrieval,<br/>AI Orchestration, Approvals and others<br/>(planned)"]
@@ -52,19 +53,20 @@ flowchart TB
     infra["PostgreSQL + pgvector, Redis,<br/>RabbitMQ, object storage<br/>(planned)"]
 
     web -.-> api
-    api -.-> modules
+    api --> incidents
+    api -.-> identity
+    api -.-> tenancy
+    api -.-> later
     workers -.-> modules
     identity --> bb
     tenancy --> bb
-    incidents -.-> bb
+    incidents --> bb
     later -.-> bb
     modules -.-> infra
 
     classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
-    classDef dev fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#78350f
     classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
-    class bb,identity,tenancy exists
-    class api,incidents dev
+    class bb,identity,tenancy,api,incidents exists
     class web,later,workers,infra planned
 ```
 
@@ -77,6 +79,24 @@ The reasoning behind these choices is recorded in the [architecture decision rec
 - [0003: React web client and SSE streaming](docs/adr/0003-react-and-sse.md)
 - [0004: RAG pipeline and background indexing](docs/adr/0004-rag-and-background-indexing.md)
 - [0005: Azure deployment target, delivery pipeline and quality analysis](docs/adr/0005-azure-deployment-and-delivery-quality.md)
+
+## Try the demo
+
+```shell
+dotnet run --project src/OpsMind.Api
+```
+
+The API listens on `http://127.0.0.1:5080`. All data is synthetic. In the demo incident a deployment leaks
+database connections while an early symptom points at the payment gateway:
+
+| Request | Shows |
+|---|---|
+| `GET /api/v1/incidents` | The incident list |
+| `GET /api/v1/incidents/INC-2041/replay` | The full timeline |
+| `GET /api/v1/incidents/INC-2041/analysis?at=2026-11-17T14:15:00Z` | Two open hypotheses and the evidence still missing |
+| `GET /api/v1/incidents/INC-2041/analysis?at=2026-11-17T14:22:00Z` | The supported cause, the evidence for it, and steps that need human approval |
+| `GET /openapi/v1.json` | The API description |
+| `GET /api/v1/incidents/INC-2041/turning-points` | When each hypothesis changed, and because of what |
 
 ## Build and test
 
@@ -94,9 +114,10 @@ Restore needs access to nuget.org. The build fails if the vulnerability audit ca
 
 | Path | Contents |
 |---|---|
+| `src/OpsMind.Api/` | API host and HTTP endpoints |
 | `src/OpsMind.BuildingBlocks/` | Code shared by all modules |
 | `src/Modules/` | One project per module |
-| `tests/OpsMind.ArchitectureTests/` | Module boundary tests |
+| `tests/` | Module boundary, API and module tests |
 | `docs/adr/` | Architecture decision records |
 | `docs/progress/` | Roadmap and current status (in Turkish) |
 | `docs/learning/` | Code walkthrough (in Turkish) |
