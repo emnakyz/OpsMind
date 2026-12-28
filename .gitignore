@@ -523,3 +523,7 @@ deploy/**/data/
 # Claude Code local files (root CLAUDE.md stays tracked)
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Repository-local caches (eng/env.ps1) and live agent dashboard state
+.cache/
+.agent-dashboard/
