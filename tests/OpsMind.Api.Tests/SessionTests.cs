@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -189,6 +190,7 @@ public sealed class SessionTests(PostgresFixture postgres)
             (locked, "wrong password"),
             (ofInactiveTenant, PostgresFixture.Password),
             ("nobody\0@example.com", PostgresFixture.Password),
+            ("nobody\uFFFE@example.com", PostgresFixture.Password),
             (null, null),
         })
         {
@@ -202,6 +204,49 @@ public sealed class SessionTests(PostgresFixture postgres)
             Assert.Equal(["type", "title", "status", "detail"], problem.EnumerateObject().Select(property => property.Name));
             Assert.Equal(expected, problem.GetProperty("detail").GetString());
         }
+    }
+
+    // Without the password check for unknown accounts their answer is about twenty times faster, so a factor of three is far from both cases.
+    [Fact]
+    public async Task Unknown_account_takes_as_long_as_a_wrong_password()
+    {
+        await using var api = await postgres.StartApiAsync();
+        await api.SignInAsync(await postgres.CreateUserAsync(PostgresFixture.TenantA));
+
+        var unknown = await MedianTimeAsync(() => Task.FromResult($"{Guid.NewGuid():N}@example.com"));
+        var wrongPassword = await MedianTimeAsync(() => postgres.CreateUserAsync(PostgresFixture.TenantA));
+
+        Assert.True(unknown > wrongPassword / 3, $"Unknown account: {unknown}, wrong password: {wrongPassword}");
+
+        async Task<TimeSpan> MedianTimeAsync(Func<Task<string>> nextEmail)
+        {
+            var times = new List<TimeSpan>();
+            for (var i = 0; i < 7; i++)
+            {
+                var email = await nextEmail();
+                var start = Stopwatch.GetTimestamp();
+                using var response = await api.TrySignInAsync(email, "wrong password");
+                times.Add(Stopwatch.GetElapsedTime(start));
+            }
+
+            return times.Order().ElementAt(3);
+        }
+    }
+
+    [Fact]
+    public async Task Session_ends_twelve_hours_after_the_sign_in_at_the_latest()
+    {
+        var email = await postgres.CreateUserAsync(PostgresFixture.TenantA);
+        await using var api = await postgres.StartApiAsync();
+        await api.SignInAsync(email);
+
+        Assert.Equal(1, await postgres.ExecuteAsync(
+            """
+            UPDATE identity."Sessions" SET "ExpiresAtUtc" = "ExpiresAtUtc"
+            WHERE "ExpiresAtUtc" BETWEEN now() + interval '11 hours 58 minutes' AND now() + interval '12 hours 1 minute'
+              AND "AccountId" = (SELECT "Id" FROM identity."Accounts" WHERE "Email" = $1)
+            """,
+            email));
     }
 
     [Fact]

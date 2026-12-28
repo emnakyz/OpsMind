@@ -20,6 +20,12 @@ export type SessionState =
 
 const URL = '/api/v1/session';
 
+// All tabs share one cookie. Without this a tab would show the data of the new account under the name of the old one.
+const otherTabs = new BroadcastChannel('opsmind-session');
+
+// A fresh page: nothing of the account stays in memory or in the address.
+const startAgain = () => location.replace(import.meta.env.BASE_URL);
+
 async function request(method: 'GET' | 'POST' | 'DELETE', language: string, body?: object) {
   const response = await fetch(URL, {
     method,
@@ -51,8 +57,16 @@ export function useSession(language: string) {
     void load(false);
     // Any request can find out that the session has ended.
     const onSignedOut = () => void load(true);
+    // The same for a page that the browser kept in memory and shows again after "back".
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
     addEventListener('opsmind:signed-out', onSignedOut);
-    return () => removeEventListener('opsmind:signed-out', onSignedOut);
+    addEventListener('pageshow', onPageShow);
+    otherTabs.onmessage = ({ data }) => (data === 'signed-out' ? startAgain() : location.reload());
+    return () => {
+      removeEventListener('opsmind:signed-out', onSignedOut);
+      removeEventListener('pageshow', onPageShow);
+      otherTabs.onmessage = null;
+    };
   }, [load]);
 
   return {
@@ -65,6 +79,7 @@ export function useSession(language: string) {
     async signIn(email: string, password: string): Promise<Failure | null> {
       try {
         const session: Session = await (await request('POST', language, { email, password })).json();
+        otherTabs.postMessage('signed-in');
         setCurrent({ state: 'ready', session, expired: false });
         return null;
       } catch (error) {
@@ -74,7 +89,8 @@ export function useSession(language: string) {
     async signOut(): Promise<Failure | null> {
       try {
         await request('DELETE', language);
-        setCurrent({ state: 'ready', session: { mode: 'Accounts', user: null }, expired: false });
+        otherTabs.postMessage('signed-out');
+        startAgain();
         return null;
       } catch (error) {
         return failureOf(error);

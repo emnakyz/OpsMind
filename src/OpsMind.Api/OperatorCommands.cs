@@ -1,4 +1,5 @@
 using System.Text;
+using Npgsql;
 using OpsMind.BuildingBlocks;
 using OpsMind.Modules.Identity;
 using OpsMind.Modules.Tenancy;
@@ -87,7 +88,14 @@ public static class OperatorCommands
 
         await using var app = builder.Build();
         await using var scope = app.Services.CreateAsyncScope();
-        return await command(scope.ServiceProvider);
+        try
+        {
+            return await command(scope.ServiceProvider);
+        }
+        catch (Exception exception) when (FindDatabaseError(exception) is { } reason)
+        {
+            return await FailAsync(error, 1, reason);
+        }
     }
 
     /// <summary>Reads one line from standard input. A person who types it does not see it.</summary>
@@ -95,7 +103,9 @@ public static class OperatorCommands
     {
         if (Console.IsInputRedirected)
         {
-            return Console.ReadLine();
+            // Strict UTF-8: the console code page would silently store another password when it contains letters such as ş or ğ.
+            using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true));
+            return input.ReadLine();
         }
 
         Console.Error.Write("Password: ");
@@ -115,6 +125,15 @@ public static class OperatorCommands
         Console.Error.WriteLine();
         return password.ToString();
     }
+
+    // The code only: messages of the database can repeat values.
+    private static string? FindDatabaseError(Exception? exception) => exception switch
+    {
+        null => null,
+        PostgresException refused => $"The database refused the command (SQLSTATE {refused.SqlState}).",
+        NpgsqlException => "The database cannot be reached.",
+        _ => FindDatabaseError(exception.InnerException),
+    };
 
     // Strict, because a mistyped option or an unquoted name must not be dropped in silence. Null when the options have another form.
     private static Dictionary<string, string>? ParseOptions(string[] args)

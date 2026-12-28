@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
@@ -72,7 +73,8 @@ public static class ApiHost
         if (connectionString is not null)
         {
             // After the static client, which everybody may load to sign in.
-            app.UseAuthentication();
+            // Health checks skip it, so that a request with a cookie does not make the process look dead while the database is away.
+            app.UseWhen(context => !context.Request.Path.StartsWithSegments("/health"), branch => branch.UseAuthentication());
             app.UseAuthorization();
 
             // Answers now belong to one user, so neither a browser nor a proxy keeps them.
@@ -83,11 +85,13 @@ public static class ApiHost
             });
         }
 
-        // Live: the process answers. Ready: every registered dependency check passes.
+        // Live: the process answers. Ready: every registered dependency check passes, which can query the database and is therefore limited.
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).DisableRateLimiting().AllowAnonymous();
-        app.MapHealthChecks("/health/ready").DisableRateLimiting().AllowAnonymous();
+        app.MapHealthChecks("/health/ready").AllowAnonymous();
 
         app.MapOpenApi().AllowAnonymous();
+
+        app.Logger.LogInformation("Starting in {Mode} mode", connectionString is null ? SessionMode.Demo : SessionMode.Accounts);
 
         var texts = ApiTexts.Load();
         if (connectionString is null)
@@ -138,10 +142,28 @@ public static class ApiHost
 
     private static RateLimitPartition<IPAddress> PerAddress(HttpContext context, string setting, int defaultLimit) =>
         RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress ?? IPAddress.None,
+            NetworkOf(context.Connection.RemoteIpAddress ?? IPAddress.None),
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue(setting, defaultLimit),
                 Window = TimeSpan.FromMinutes(1),
             });
+
+    // One IPv6 customer usually owns a whole /64 and could otherwise use a new address for every attempt.
+    internal static IPAddress NetworkOf(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+        {
+            return address.MapToIPv4();
+        }
+
+        if (address.AddressFamily != AddressFamily.InterNetworkV6)
+        {
+            return address;
+        }
+
+        var bytes = address.GetAddressBytes();
+        bytes.AsSpan(8).Clear();
+        return new IPAddress(bytes);
+    }
 }

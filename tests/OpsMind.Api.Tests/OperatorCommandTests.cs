@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Net;
+using System.Text;
 
 namespace OpsMind.Api.Tests;
 
@@ -68,6 +70,51 @@ public sealed class OperatorCommandTests(PostgresFixture postgres)
         Assert.Equal(
             (1, "The user was not created: InvalidEmail."),
             await RunAsync(["create-user", "--tenant", tenant, "--email", "no-address", "--name", "A"], PostgresFixture.Password));
+        Assert.Equal(
+            (1, "The database refused the command (SQLSTATE 22001)."),
+            await RunAsync(["create-user", "--tenant", tenant, "--email", $"{new string('a', 300)}@example.com", "--name", "A"], PostgresFixture.Password));
+    }
+
+    [Fact]
+    public async Task Unreachable_database_is_reported_without_a_stack_trace()
+    {
+        using var error = new StringWriter();
+        var exitCode = await OperatorCommands.RunAsync(
+            ["migrate", "--ConnectionStrings:OpsMind", "Host=127.0.0.1;Port=1;Database=opsmind;Timeout=2"], () => null, TextWriter.Null, error, Cancellation);
+
+        Assert.Equal((1, "The database cannot be reached."), (exitCode, error.ToString().Trim()));
+    }
+
+    // A real process, because the encoding of standard input is what goes wrong.
+    [Fact]
+    public async Task Piped_password_keeps_its_turkish_letters()
+    {
+        const string password = "ığüşöç ĞÜŞİÖÇ parola";
+        var email = $"user-{Guid.NewGuid():N}@example.com";
+        var start = new ProcessStartInfo("dotnet")
+        {
+            ArgumentList =
+            {
+                Path.Combine(AppContext.BaseDirectory, "OpsMind.Api.dll"),
+                "create-user", "--tenant", PostgresFixture.TenantA.ToString(), "--email", email, "--name", "Ada Test",
+            },
+            WorkingDirectory = AppContext.BaseDirectory,
+            RedirectStandardInput = true,
+            RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(false),
+        };
+        start.Environment["ConnectionStrings__OpsMind"] = postgres.ConnectionString;
+
+        using var process = Process.Start(start)!;
+        await process.StandardInput.WriteLineAsync(password);
+        process.StandardInput.Close();
+        var error = await process.StandardError.ReadToEndAsync(Cancellation);
+        await process.WaitForExitAsync(Cancellation);
+        Assert.True(process.ExitCode == 0, error);
+
+        await using var api = await postgres.StartApiAsync();
+        using var response = await api.TrySignInAsync(email, password);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Theory]

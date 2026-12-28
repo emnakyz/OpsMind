@@ -41,8 +41,7 @@ internal sealed class Accounts(
 
     public async Task<Account?> CheckPasswordAsync(string email, string password, CancellationToken cancellationToken)
     {
-        // PostgreSQL text cannot hold this character and would answer with an error instead of "not found".
-        var normalizedEmail = users.NormalizeEmail(email.Replace('\0', ' '));
+        var normalizedEmail = Normalize(email);
         var now = time.GetUtcNow();
         var lockedUntil = now + _lockoutDuration;
 
@@ -78,6 +77,19 @@ internal sealed class Accounts(
                 cancellationToken);
 
         return cleared == 0 ? null : new Account(record.Id, new TenantId(record.TenantId), record.Email!, record.DisplayName);
+    }
+
+    // Text that is no valid Unicode or that PostgreSQL cannot store belongs to no account. An empty address never does either.
+    private string Normalize(string email)
+    {
+        try
+        {
+            return email.Contains('\0') ? "" : users.NormalizeEmail(email);
+        }
+        catch (ArgumentException)
+        {
+            return "";
+        }
     }
 
     public async Task<Guid> StartSessionAsync(Guid accountId, CancellationToken cancellationToken)

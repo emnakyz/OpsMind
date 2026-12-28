@@ -46,6 +46,22 @@ test('the session survives a reload, is out of reach for scripts and ends for go
   await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible();
 });
 
+test('another tab never shows the new account under the old name', async ({ page, context }) => {
+  await page.goto('/');
+  await signIn(page, USERS.market);
+  await expect(page.locator('.who')).toContainText(USERS.market.tenantName);
+
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.getByRole('button', { name: 'Çıkış yap' }).click();
+  await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible();
+
+  await signIn(other, USERS.travel);
+  await expect(page.locator('.who')).toContainText(USERS.travel.tenantName);
+  await expect(page.locator('body')).not.toContainText(USERS.market.tenantName);
+  expect(await incidentIds(page)).not.toContain(USERS.market.incident);
+});
+
 test('a wrong password is refused', async ({ page }) => {
   await page.goto('/');
   // An unknown account, so that the lockout never touches the accounts of the other tests.

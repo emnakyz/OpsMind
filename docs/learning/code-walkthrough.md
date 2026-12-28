@@ -133,5 +133,7 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
     sınırdan fazla parola denemesine izin verirdi.
   - Kilit yalnızca yeni girişi engeller. İlk tasarımda açık oturumları da kapatıyordu; e-postayı bilen herkes kullanıcıyı
     sistemden atabilirdi.
+  - Sekmeler aynı çerezi paylaşır. `BroadcastChannel` olmadan eski sekme, yeni hesabın verisini eski kişinin adıyla
+    gösterirdi. Bunu bağımsız güvenlik incelemesi buldu.
   - Bilinmeyen hesapta da parola doğrulaması yapılır, yoksa yanıt süresi hesabın varlığını ele verir.
 - **Bilinen sınırlar:** Parola sıfırlama, rol ve çok faktörlü doğrulama yok. Hesap silmek veya kiracı kapatmak SQL ister.

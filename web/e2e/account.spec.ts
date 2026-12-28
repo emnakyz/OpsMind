@@ -78,6 +78,7 @@ test('signing out hides everything', async ({ page }) => {
   await page.getByRole('button', { name: 'Çıkış yap' }).click();
   await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible();
   await expect(page.locator('body')).not.toContainText('INC-');
+  expect(page.url()).not.toContain('INC-');
   await page.goBack().catch(() => null);
   await expect(page.locator('body')).not.toContainText('INC-');
 });

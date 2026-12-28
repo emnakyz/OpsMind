@@ -12,6 +12,10 @@
     <ProjectReference Include="..\OpsMind.BuildingBlocks\OpsMind.BuildingBlocks.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpsMind.Api.Tests" />
+  </ItemGroup>
+
   <!-- Embedded only; the Web SDK would also publish these files as loose content. -->
   <ItemGroup>
     <Content Remove="Texts\*.json" />

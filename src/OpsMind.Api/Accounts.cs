@@ -21,10 +21,14 @@ internal static class Accounts
     /// <summary>The connection string that switches accounts on, or null for the demo. A present but unusable value is an error, never the demo.</summary>
     public static string? FindConnectionString(IConfiguration configuration)
     {
-        if (configuration.GetConnectionString("OpsMind") is not { } value)
+        // Asks for the key, not for a value: a null, or a section where a text belongs, is a mistake and must not open the demo.
+        var connectionStrings = configuration.GetSection("ConnectionStrings");
+        if (!connectionStrings.GetChildren().Any(child => child.Key.Equals("OpsMind", StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
+
+        var value = connectionStrings["OpsMind"] ?? "";
 
         try
         {

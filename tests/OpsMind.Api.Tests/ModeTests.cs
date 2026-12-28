@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
+using Microsoft.Extensions.Configuration;
 
 namespace OpsMind.Api.Tests;
 
@@ -41,6 +43,26 @@ public sealed class ModeTests
 
         Assert.DoesNotContain("secret-value", exception.ToString());
     }
+
+    // A present key is a request for accounts, whatever is wrong with its value.
+    [Theory]
+    [InlineData("""{ "ConnectionStrings": { "OpsMind": null } }""")]
+    [InlineData("""{ "ConnectionStrings": { "OpsMind": { "Host": "127.0.0.1" } } }""")]
+    [InlineData("""{ "ConnectionStrings": { "opsmind": [] } }""")]
+    public void Unusable_setting_never_opens_the_demo(string json)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+        var configuration = new ConfigurationBuilder().AddJsonStream(stream).Build();
+
+        Assert.Throws<InvalidOperationException>(() => Accounts.FindConnectionString(configuration));
+    }
+
+    [Theory]
+    [InlineData("192.0.2.7", "192.0.2.7")]
+    [InlineData("::ffff:192.0.2.7", "192.0.2.7")]
+    [InlineData("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::")]
+    public void Rate_limit_counts_an_ipv6_network_as_one_client(string address, string expected) =>
+        Assert.Equal(IPAddress.Parse(expected), ApiHost.NetworkOf(IPAddress.Parse(address)));
 
     [Theory]
     [InlineData("Production")]

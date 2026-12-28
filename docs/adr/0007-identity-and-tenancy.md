@@ -14,7 +14,7 @@ Milestone M1 needs users who sign in and see only the data of their own tenant. 
 - **The tenant comes from the session.** Each account belongs to exactly one tenant. The host turns the tenant claim into a `TenantId` and passes it to the modules. No endpoint reads a tenant from a path, query, header or body.
 - **Deny by default.** Every API endpoint requires a session. Health checks, the API description, sign-in and the static client are explicit exceptions, and a test lists them.
 - **One answer for every failed sign-in.** Unknown account, wrong password, locked account and inactive tenant give the same status and text. Attempts are limited per account by lockout and per address by a strict rate limit. The lockout blocks new sign-ins only. It does not end existing sessions, because otherwise anyone who knows an e-mail address could sign that person out.
-- **Two modes, decided at startup.** With a connection string the API requires accounts. Without one it runs the demo as in v0.1.0: one fixed synthetic tenant, no accounts, no database. The active mode is visible in the interface. A broken connection string stops startup and never falls back to the demo.
+- **Two modes, decided at startup.** With a connection string the API requires accounts. Without one it runs the demo as in v0.1.0: one fixed synthetic tenant, no accounts, no database. The active mode is visible in the interface and in the startup log. A present but unusable setting stops startup and never falls back to the demo. A misspelled name cannot be recognized and gives the demo.
 - **Modules own their tables.** Identity uses the schema `identity`, Tenancy the schema `tenancy`, each with its own `DbContext` and migrations. There is no foreign key between them; the host asks Tenancy whether a tenant is active. Migrations run through an explicit command, not at startup.
 - **No open registration.** An operator creates tenants and accounts from the command line; the password is read from standard input and never from an argument.
 
@@ -28,6 +28,7 @@ Milestone M1 needs users who sign in and see only the data of their own tenant. 
 
 - Positive: no secrets in browser storage, sessions can be ended on the server at once, and the demo stays free of setup.
 - Negative: every request with a session costs two small lookups; an attacker can still delay new sign-ins of a known account by locking it; two modes must both be tested; a single tenant per account excludes consultants who work for several tenants.
+- All tabs of a browser share one session. A sign-in or sign-out in one tab reloads the others, so that no tab shows one account's data under another name.
 - Security: the data protection keys that encrypt the cookie must be kept outside the repository and shared between instances.
 
 ## Not decided here
