@@ -528,5 +528,6 @@ CLAUDE.local.md
 .cache/
 .agent-dashboard/
 
-# Built web client
+# Built web client and website
+web/dist-site/
 src/OpsMind.Api/wwwroot/

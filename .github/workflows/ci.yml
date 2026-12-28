@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs the same checks before it publishes.
+  workflow_call:
 
 permissions:
   contents: read
@@ -53,7 +55,7 @@ jobs:
           global-json-file: global.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 24
       - run: npm ci
         working-directory: web
       - run: npm audit --audit-level=low
@@ -64,6 +66,56 @@ jobs:
       # The runner image already contains Microsoft Edge.
       - run: npm run test:e2e
         working-directory: web
+      # The public website, tested here because pages.yml only runs once the repository is public.
+      - run: npm run build:site
+        working-directory: web
+      - run: npm run test:site
+        working-directory: web
+
+  image:
+    name: Container image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Keep in step with release.yml.
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Built and tested on the runner only; release.yml is the one place that pushes an image.
+      - run: docker build --tag opsmind:ci .
+      - run: docker run --detach --name opsmind --publish 127.0.0.1:8080:8080 opsmind:ci
+      - name: Check health, web client and API in both languages
+        run: |
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/health/ready
+          curl -fsS http://127.0.0.1:8080/ | grep -F 'id="root"'
+          for language in tr en; do
+            answered="$(curl -fsS -H "Accept-Language: $language" -o "$RUNNER_TEMP/incidents.json" -w '%header{content-language}' http://127.0.0.1:8080/api/v1/incidents)"
+            echo "Asked for $language, answered in $answered"
+            [[ "$answered" == "$language" ]]
+            jq -e 'length > 0' "$RUNNER_TEMP/incidents.json"
+          done
+      - name: Check that the process is not root
+        run: |
+          uid="$(awk '/^Uid:/ { print $3 }' "/proc/$(docker inspect --format '{{.State.Pid}}' opsmind)/status")"
+          echo "Effective user id: $uid"
+          [[ "$uid" =~ ^[1-9][0-9]*$ ]]
+      - if: failure()
+        run: docker logs opsmind
+      - name: Scan for fixable high and critical vulnerabilities
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/trivy.tar.gz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/trivy.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP" trivy
+          # A chiseled image has no package manager. Fail when the scanner does not see its Ubuntu packages, so that an empty scan cannot pass.
+          "$RUNNER_TEMP/trivy" image --format spdx-json --output "$RUNNER_TEMP/sbom.spdx.json" opsmind:ci
+          grep -qF 'pkg:deb/ubuntu/' "$RUNNER_TEMP/sbom.spdx.json"
+          "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 opsmind:ci
 
   secret-scan:
     name: Secret scan

@@ -1,0 +1,20 @@
+# Nothing enters the build context unless it is listed here.
+*
+!.editorconfig
+!Directory.Build.props
+!Directory.Packages.props
+!global.json
+!src
+!web
+
+**/bin
+**/obj
+**/node_modules
+**/.env*
+**/secrets.json
+**/appsettings.*.local.json
+**/appsettings.*.Local.json
+src/OpsMind.Api/wwwroot
+web/dist-site
+web/test-results
+web/playwright-report

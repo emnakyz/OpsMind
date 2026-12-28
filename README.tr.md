@@ -1,0 +1,159 @@
+<img src="docs/assets/logo.svg" alt="" width="96" height="96">
+
+# OpsMind
+
+[English](README.md) | **Türkçe**
+
+OpsMind, BT operasyon ekipleri için yapay zekâ destekli bir olay analizi ve bilgi platformudur.
+
+Temel fikri **Incident Memory & AI Investigator** (olay hafızası ve yapay zekâ destekli inceleme): çözülmüş
+olaylar, yeni olaylar için aranabilir kanıta dönüşür ve her analiz dayandığı kanıtı gösterir. Etkileşimli
+**Incident Replay** ekranında bir olayın zaman çizelgesi üzerinde gezinebilirsiniz. T anı için gösterilen analiz
+yalnızca T anında eldeki kanıtları kullanır. Böylece her an neyin bilinebileceğini, sonradan öğrenilenler işin
+içine karışmadan görürsünüz.
+
+![Saat 14:22'de Incident Replay: o ana kadarki zaman çizelgesi, desteklenen neden ve dayandığı kanıtlar](docs/assets/incident-replay.tr.png)
+
+> **Proje durumu:** geliştirmenin başlarında. Incident Replay yerel ortamda, sentetik verilerle çalışıyor. Henüz
+> kimlik doğrulama ve dil modeli yok, bu yüzden uygulamayı ağa açmayın.
+
+## Özellikler
+
+| Alan | Kapsam | Durum |
+|---|---|---|
+| Incident Replay ekranı | Seçilen her an için etkileşimli zaman çizelgesi, kanıtlar, hipotezler ve sonraki adımlar. Klavye ve dokunmatik kullanım, açık ve koyu tema | Çalışıyor (demo verisi) |
+| Incident Replay API'si | Zaman çizelgesi, seçilen ana ait analiz, dönüm noktaları ve geçmişteki benzer olaylar. Kural tabanlıdır: dil modeli çağırmaz ve iki neden tanır | Çalışıyor (demo verisi) |
+| API sunucusu | Sağlık kontrolü uç noktaları, yapılandırılmış loglar, OpenAPI belgesi, istek hızı sınırı, istek gövdesi boyut sınırı, güvenlik başlıkları | Çalışıyor |
+| Modül sınırları | Bir modül başka bir modüle bağımlı olduğunda veya yeni bir proje denetimlerin dışında kaldığında başarısız olan mimari testler | Çalışıyor |
+| Derleme kuralları | Sabitlenmiş SDK, merkezi paket sürümleri, hata sayılan uyarılar, restore sırasında NuGet güvenlik açığı denetimi | Çalışıyor |
+| Sürekli entegrasyon | Debug ve Release yapılandırmalarında derleme ve test, uçtan uca testler, NuGet ve npm denetimi, tüm Git geçmişinde gizli bilgi taraması | Çalışıyor |
+| Dil desteği | Arayüz, API ve analiz metinleri. Varsayılan dil Türkçe, eksiksiz İngilizce desteği | Çalışıyor |
+| Kimlik ve kiracı yönetimi | Kimlik doğrulama, yetkilendirme, kiracı (tenant) izolasyonu | Planlandı (M1) |
+| Yapay zekâ sağlayıcı soyutlaması | Yapılandırmayla seçilen sağlayıcı, akış hâlinde iletilen yanıtlar | Planlandı (M3) |
+| Bilgi tabanı | Belgelerin içeri alınması, bilgi getirme (retrieval), kaynak gösteren yanıtlar | Planlandı (M4-M6) |
+| Değerlendirme | Referans veri kümesi (golden dataset), kaynağa dayanma (groundedness) ve kaynak gösterme metrikleri | Planlandı (M8) |
+| Model destekli olay analizi | Önceliklendirme (triage), teşhis, aksiyon planları | Planlandı (M9) |
+| Araçlar ve onaylar | Yan etkisi olan araç çağrıları ancak insan onayından sonra çalışır | Planlandı (M10) |
+
+Kabul kriterleriyle birlikte tüm kilometre taşları [yol haritasında](docs/progress/roadmap.md) yer alıyor.
+
+## Mimari
+
+OpsMind modüler bir monolittir. Her modül tek bir projedir. Modüller yalnızca `BuildingBlocks` projesine bağımlı
+olabilir, birbirlerine bağımlı olamaz.
+
+```mermaid
+flowchart TB
+    web["React web istemcisi<br/>(Incident Replay)"]
+    api["API sunucusu<br/>(mevcut)"]
+
+    subgraph modules["Modüller"]
+        incidents["Incidents<br/>(mevcut, demo verisi)"]
+        identity["Identity<br/>(proje mevcut, özellik yok)"]
+        tenancy["Tenancy<br/>(proje mevcut, özellik yok)"]
+        later["Knowledge, Documents, Retrieval,<br/>AI Orchestration, Approvals ve diğerleri<br/>(planlandı)"]
+    end
+
+    bb["BuildingBlocks<br/>(mevcut)"]
+    workers["Belge işleme ve otomasyon worker'ları<br/>(planlandı)"]
+    infra["PostgreSQL + pgvector, Redis,<br/>RabbitMQ, nesne depolama<br/>(planlandı)"]
+
+    web --> api
+    api --> incidents
+    api -.-> identity
+    api -.-> tenancy
+    api -.-> later
+    workers -.-> modules
+    identity --> bb
+    tenancy --> bb
+    incidents --> bb
+    later -.-> bb
+    modules -.-> infra
+
+    classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
+    classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
+    class bb,identity,tenancy,api,incidents,web exists
+    class later,workers,infra planned
+```
+
+Düz oklar bugün kodda bulunan referansları gösterir. Noktalı oklarla gösterilen bağlantılar henüz yok.
+
+Bu tercihlerin gerekçeleri [mimari karar kayıtlarında](docs/adr/README.md) (İngilizce) açıklanıyor:
+
+- [0001: Modüler monolit ve arka plan worker'ları](docs/adr/0001-modular-monolith-and-workers.md)
+- [0002: .NET Aspire ve Docker Compose'un sorumlulukları](docs/adr/0002-aspire-and-docker-compose.md)
+- [0003: React web istemcisi ve SSE ile akış](docs/adr/0003-react-and-sse.md)
+- [0004: RAG hattı ve arka planda indeksleme](docs/adr/0004-rag-and-background-indexing.md)
+- [0005: Azure dağıtım hedefi, teslimat hattı ve kalite analizi](docs/adr/0005-azure-deployment-and-delivery-quality.md)
+- [0006: Türkçe varsayılan, İngilizce tam destek](docs/adr/0006-languages.md)
+
+## Demoyu deneyin
+
+.NET 10 SDK (aşağıya bakın) ve Node.js gerekir. Node.js sürümü 20.19 ya da 22.12 ve üzeri olmalıdır. Hesap veya
+API anahtarı gerekmez.
+
+```shell
+cd web
+npm ci
+npm run build
+cd ..
+dotnet run --project src/OpsMind.Api
+```
+
+<http://127.0.0.1:5080> adresini açın. Tüm veriler sentetiktir. Demodaki olayda bir dağıtım veritabanı
+bağlantılarını sızdırıyor, erken ortaya çıkan bir belirti ise ödeme geçidini işaret ediyor. Zaman çizelgesini
+sürükleyin veya oynatma düğmesine basın ve yanlış şüphelinin nasıl elendiğini izleyin.
+
+Aynı verilere API üzerinden de ulaşabilirsiniz:
+
+| İstek | Ne gösterir |
+|---|---|
+| `GET /api/v1/incidents` | Olay listesi |
+| `GET /api/v1/incidents/INC-2041/replay` | Zaman çizelgesinin tamamı |
+| `GET /api/v1/incidents/INC-2041/analysis?at=2026-11-17T14:15:00Z` | Açık durumdaki iki hipotez ve hâlâ eksik olan kanıtlar |
+| `GET /api/v1/incidents/INC-2041/analysis?at=2026-11-17T14:22:00Z` | Desteklenen neden, bunu destekleyen kanıtlar ve insan onayı gerektiren adımlar |
+| `GET /openapi/v1.json` | API tanımı |
+| `GET /api/v1/incidents/INC-2041/turning-points` | Her hipotezin ne zaman ve neye bağlı olarak değiştiği |
+
+## Derleme ve test
+
+10.0.4xx bandından bir .NET 10 SDK gerekir, sürüm 10.0.401 veya üzeri olmalıdır. Sürüm
+[`global.json`](global.json) dosyasında sabitlenmiştir. Komutları deponun kök dizininde çalıştırın:
+
+```shell
+dotnet build OpsMind.slnx
+dotnet test --solution OpsMind.slnx
+```
+
+Restore işlemi nuget.org erişimi gerektirir. Güvenlik açığı denetimi çalışamazsa veya bir güvenlik açığı bildirimi
+bulursa derleme başarısız olur.
+
+## Depo yapısı
+
+| Yol | İçerik |
+|---|---|
+| `src/OpsMind.Api/` | API sunucusu ve HTTP uç noktaları |
+| `src/OpsMind.BuildingBlocks/` | Tüm modüllerin paylaştığı kod |
+| `src/Modules/` | Her modül için bir proje |
+| `web/` | React istemcisi ve uçtan uca testler |
+| `tests/` | Modül sınırı, API ve modül testleri |
+| `docs/adr/` | Mimari karar kayıtları (İngilizce) |
+| `docs/progress/` | Yol haritası ve güncel durum |
+| `docs/learning/` | Kod rehberi |
+| `docs/open-source/` | Lisans karşılaştırması ve başlangıç görevleri (İngilizce) |
+| `eng/` | İsteğe bağlı geliştirme betikleri |
+
+## Katkı ve güvenlik
+
+Bu bölümdeki belgeler İngilizcedir.
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) kurulumu, kuralları ve testleri anlatır.
+- [SECURITY.md](SECURITY.md) güvenlik açıklarının nasıl bildirileceğini açıklar. Lütfen güvenlik açıkları için
+  herkese açık issue açmayın.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) projenin tüm alanlarında geçerlidir.
+- [CHANGELOG.md](CHANGELOG.md) önemli değişiklikleri listeler.
+
+## Lisans
+
+Henüz bir lisans seçilmedi, bu nedenle şimdilik tüm hakları saklıdır. Kaynak kodunu okuyabiliyor olmanız onu
+kullanma, değiştirme veya yeniden dağıtma izni vermez.

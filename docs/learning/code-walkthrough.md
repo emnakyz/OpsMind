@@ -110,3 +110,16 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
 - **Karar ve gerekçe:** `useLoad` sonucu yalnızca istendiği anahtar için döndürür. Geç gelen bir yanıt, daha erken bir
   anda ileri tarihli sonuç gösteremez (E2E testi var). State veya routing kütüphanesi eklenmedi; URL parametresi yeterli.
 - **Dağıtım:** Vite çıktısı API'nin `wwwroot` klasörüne yazılır (git'e girmez). Tek süreç, tek origin, CORS yok, sıkı CSP.
+
+### D7 — Dil desteği (ADR 0006)
+- **Kod akışı:** İstemci seçilen dili `Accept-Language` ile gönderir, API pazarlık eder ve dili modüle açık parametre olarak
+  verir. Kurallar metin içermez; metinler `Texts/tr.json` ve `Texts/en.json` dosyalarındadır.
+- **Tuzak:** İstekle yalnızca UI kültürü değişir. Biçimlendirme kültürü sabittir; yoksa Türkçe istek 1.5'i 1,5 yazar.
+- **Eksik çeviri:** Sunucuda açılışı, istemcide derlemeyi durdurur. E2E testi iki dildeki ekranları karşılaştırıp
+  çevrilmemiş metin arar.
+- **Yeni dil:** `Language.cs` listesi, modül ve API `Texts/xx.json` dosyaları, `web/src/i18n/xx.ts`, `web/site/xx.ts`.
+
+### D8 — Tanıtım sitesi, sunucusuz demo, container
+- **Kod akışı:** `npm run build:site` aynı React bileşenlerini derler, sonra gerçek API'yi başlatıp demonun sorabileceği tüm
+  yanıtları dosyaya yazar. Site ürünün vermediği bir sonucu gösteremez.
+- **Container:** Chiseled imajda shell yoktur ve süreç root değildir. Türkçe kültür için ICU içeren `extra` varyantı gerekir.

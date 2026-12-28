@@ -2,6 +2,8 @@
 
 # OpsMind
 
+**English** | [Türkçe](README.tr.md)
+
 OpsMind is an AI-assisted incident analysis and knowledge platform for IT operations teams.
 
 Its central idea is **Incident Memory & AI Investigator**: resolved incidents become searchable evidence for
@@ -9,7 +11,7 @@ new ones, and every analysis points to the evidence behind it. The interactive *
 move along an incident's timeline. The analysis shown at time T uses only evidence that was available at T,
 so you can see what could have been known at each moment, without hindsight.
 
-![Incident Replay at 14:22: the timeline up to that moment, the supported cause and the evidence behind it](docs/assets/incident-replay.png)
+![Incident Replay at 14:22: the timeline up to that moment, the supported cause and the evidence behind it](docs/assets/incident-replay.en.png)
 
 > **Project status:** early development. Incident Replay runs locally with synthetic data. There is no
 > authentication and no language model yet, so do not expose it to a network.
@@ -24,6 +26,7 @@ so you can see what could have been known at each moment, without hindsight.
 | Module boundaries | Architecture tests that fail when a module depends on another module, or when a new project is left out of the checks | Working |
 | Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
 | Continuous integration | Build and test in Debug and Release, end-to-end tests, NuGet and npm audit, secret scan of the full history | Working |
+| Language support | Interface, API and analysis texts. Turkish by default, English in full | Working |
 | Identity and tenancy | Authentication, authorization, tenant isolation | Planned (M1) |
 | AI provider abstraction | Provider chosen by configuration, streamed answers | Planned (M3) |
 | Knowledge base | Document ingestion, retrieval, answers with citations | Planned (M4 to M6) |
@@ -81,6 +84,7 @@ The reasoning behind these choices is recorded in the [architecture decision rec
 - [0003: React web client and SSE streaming](docs/adr/0003-react-and-sse.md)
 - [0004: RAG pipeline and background indexing](docs/adr/0004-rag-and-background-indexing.md)
 - [0005: Azure deployment target, delivery pipeline and quality analysis](docs/adr/0005-azure-deployment-and-delivery-quality.md)
+- [0006: Turkish by default, English in full](docs/adr/0006-languages.md)
 
 ## Try the demo
 
