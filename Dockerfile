@@ -10,7 +10,7 @@ COPY web/ ./
 RUN npm run build
 
 # API host. .NET SDK 10.0.405, in the feature band that global.json allows.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS build
 WORKDIR /repo
 COPY .editorconfig Directory.Build.props Directory.Packages.props global.json ./
 COPY src/ src/
