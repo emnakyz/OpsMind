@@ -12,6 +12,7 @@ Durum: `Açık` (üzerinde çalışılıyor) · `Bekliyor` · `Tamam`
 - [0002](../adr/0002-aspire-and-docker-compose.md) Aspire (yalnız yerel orchestration, service discovery, observability) ve Docker Compose (taşınabilir altyapı ve container çalıştırma)
 - [0003](../adr/0003-react-and-sse.md) React + TypeScript web istemcisi ve SSE streaming (WebSocket/SignalR seçilmedi)
 - [0004](../adr/0004-rag-and-background-indexing.md) RAG (chunking, embeddings/vector search, reranking, evaluation) ve RabbitMQ ile arka plan indeksleme
+- [0006](../adr/0006-languages.md) Türkçe varsayılan, İngilizce tam destek, dosya ekleyerek yeni dil
 - [0005](../adr/0005-azure-deployment-and-delivery-quality.md) Azure Container Apps, GitHub Actions, SonarQube Cloud Free
 
 ## Öncelik: v0.1.0 demosu
@@ -25,7 +26,10 @@ zaman çizelgesinde gezinir; T anındaki analiz yalnızca T'ye kadar oluşmuş k
 | D3 | Incident API'si | Tenant dışı kayıt 404 döner (test) | D1, D2 |
 | D4 | Incident Replay web ekranı (M2'nin demo dilimi) | Playwright E2E yeşil; masaüstü ve mobil ekran görüntüleri incelendi | npm paket onayı |
 | D5 | 0.8 CI: build, test, secret ve bağımlılık taraması | CI yeşil | — |
-| D6 | v0.1.0 | README gerçek ekran görüntüsü içerir; açık kritik/yüksek bulgu yok | Public yayın ve lisans onayı |
+| D7 | Dil desteği: Türkçe varsayılan, İngilizce tam (ADR 0006) | Dil seçimi kaydedilir; arayüz, hata ve analiz metinleri seçilen dilde (E2E, iki dil); eksik çeviri derlemeyi veya testi kırar | — |
+| D8 | GitHub vitrini, hazırlık (repo private iken): About, Topics, sunucusuz etkileşimli demo, iki dilli tanıtım sitesi, container imajı, Pages/GHCR/release iş akışları | Site ve demo yerelde E2E ile doğrulanır; imaj CI'da derlenir, yayımlanmaz | — |
+| D9 | GitHub vitrini, yayın: public repo, Pages, Website alanı, GHCR, CI rozetleri, sosyal görsel, private vulnerability reporting, branch koruması | Site ve imaj herkese açık çalışır; rozetler gerçek sonucu gösterir | Public yayın ve lisans onayı |
+| D6 | v0.1.0 (etiket, release, changelog) | README gerçek ekran görüntüsü içerir; açık kritik/yüksek bulgu yok | Public yayın ve lisans onayı |
 
 0.5, 0.6 ve 0.7 (Docker, Aspire, Testcontainers) demo için gerekli değildir. Docker imaj deposu H diskine
 taşınana veya onay verilene kadar bekler. Demo sonrası sıra: M1, M2'nin kalanı, M3, M4.
@@ -39,7 +43,7 @@ taşınana veya onay verilene kadar bekler. Demo sonrası sıra: M1, M2'nin kala
 | M2 | Web shell (React) | `web/` iskeleti, routing, API bağlantısı, login akışı | Login sonrası korumalı endpoint çağrısı çalışır; Playwright smoke testi yeşil | M1 | Bekliyor |
 | M3 | AI abstraction ve SSE | `IChatClient`, `IEmbeddingGenerator`, provider seçimi (config ile; sağlayıcı kararı M3 başında), SSE streaming, structured output | Provider yalnızca config ile değişir; SSE ile akış çalışır, ilk token süresi ölçülür; JSON schema ihlali testle yakalanır | M0 | Bekliyor |
 | M4 | Ingestion | PDF, DOCX, Markdown, log; object storage; RabbitMQ worker; outbox ve idempotency | Aynı doküman iki kez işlenince tek kayıt oluşur (test); işleme worker'da asenkron çalışır | M0, M1 | Bekliyor |
-| M5 | Retrieval | Chunking, vector search, PostgreSQL FTS, hybrid, metadata filtre, ACL-aware retrieval | Precision@K ve Recall@K baseline raporu üretilir; yetkisiz kullanıcıya sonuç dönmez (test) | M4 | Bekliyor |
+| M5 | Retrieval | Chunking, vector search, PostgreSQL FTS (Türkçe ve İngilizce), hybrid, metadata filtre, ACL-aware retrieval, çok dilli embedding | Türkçe ve İngilizce sorular, diğer dildeki belgeler dahil, golden sette ölçülür; Precision@K ve Recall@K baseline raporu üretilir; yetkisiz kullanıcıya sonuç dönmez (test) | M4 | Bekliyor |
 | M6 | Grounded answering | Kaynak gösterimi, citation validation, query rewriting, reranking | Citation coverage ve groundedness eşikleri üzerinde (eşikler milestone başında belirlenir); geçersiz citation reddedilir | M3, M5 | Bekliyor |
 | M7 | UI: chat ve dokümanlar | Chat ekranı (SSE), doküman yükleme ve listeleme | Playwright E2E: doküman yükle, soru sor, kaynaklı akan yanıtı gör | M2, M6 | Bekliyor |
 | M8 | Evaluations | Golden dataset, groundedness, citation coverage, prompt versioning, A/B prompt eval | CI'da eval raporu üretilir; eşik altı sonuç pipeline'ı uyarır | M6 | Bekliyor |
@@ -57,6 +61,7 @@ taşınana veya onay verilene kadar bekler. Demo sonrası sıra: M1, M2'nin kala
 | M20 | Azure deployment | Azure Container Apps'e dağıtım, GitHub Actions ile teslimat, yönetilen veri/mesajlaşma/depolama servisleri (ürün seçimleri milestone başında) | Uygulama Container Apps'te çalışır; smoke testi ve health kontrolü geçer; secret'lar kod dışında tutulur | M0, M14 | Bekliyor |
 
 ## Notlar
+- **Bütçe 0 TL** (`CLAUDE.md`, Maliyet politikası): M20 (Azure) ve ücretli her adım kullanıcı onayı olmadan başlamaz. Ücretsiz karşılığı: GitHub Pages demosu ve yerelde çalışan container imajı.
 - **Sıra:** önce v0.1.0 demosu, ardından M1 Identity/Tenancy, M2 React shell, sonra AI, ingestion ve retrieval. React temel iskeleti ilk çalışan API'den hemen sonra kurulur; gelişmiş ekranlar M7 ve M11'de yapılır.
 - **Numaralandırma:** Mevcut M0–M19 numaraları ve tamamlanan M0 adımları korunur. Azure deployment M20 olarak sona eklendi; M19'daki portföy belgeleri M20 tamamlandıktan sonra son hâlini alabilir.
 - **Modül projeleri ihtiyaç oldukça eklenir.** Knowledge, Documents, Retrieval, Incidents ve diğer modüller ilgili milestone başladığında oluşturulur (bkz. `CLAUDE.md`, ADR 0001).
@@ -67,7 +72,7 @@ taşınana veya onay verilene kadar bekler. Demo sonrası sıra: M1, M2'nin kala
 ## Açık kararlar (henüz verilmedi, ilgili adımda sorulacak)
 | Karar | Ne zaman |
 |---|---|
-| AI sağlayıcısı ve modeller (OpenAI, Azure OpenAI, local; chat ve embedding) | M3 başında |
+| AI sağlayıcısı ve modeller: önce yerel ve ücretsiz modeller; ücretli sağlayıcı yalnızca kullanıcı onayıyla (bütçe 0 TL) | M3 başında |
 | Chunking, hybrid ağırlıkları, reranking yöntemi, evaluation eşikleri | M4–M6 |
 | Modüller arası iletişim mekanizması | İlk ihtiyaçta |
 | SSE olay şeması, web istemcisi araçları (bundler, UI kütüphanesi, state yönetimi) | M2 ve M3 |

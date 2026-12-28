@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OpsMind Agent Dashboard</title>
+<title>OpsMind Ajan Paneli</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -58,29 +58,31 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>OpsMind Agent Dashboard</h1>
-    <div class="muted" id="fresh" role="status">Loading</div>
+    <h1>OpsMind Ajan Paneli</h1>
+    <div class="muted" id="fresh" role="status">Yükleniyor</div>
   </header>
   <div id="alerts"></div>
-  <section><h2>Agents</h2><div class="agents" id="agents"></div></section>
+  <section><h2>Ajanlar</h2><div class="agents" id="agents"></div></section>
   <div class="cols">
     <div class="stack">
-      <section><h2>In progress and next</h2><ul id="open"></ul></section>
-      <section><h2>Completed work</h2><ul id="done"></ul></section>
+      <section><h2>Süren ve sıradaki işler</h2><ul id="open"></ul></section>
+      <section><h2>Tamamlanan işler</h2><ul id="done"></ul></section>
     </div>
     <div class="stack">
-      <section><h2>Last commit on GitHub</h2><div id="commit"></div></section>
-      <section><h2>Test results</h2><ul id="tests"></ul></section>
-      <section><h2>Security reviews</h2><ul id="security"></ul></section>
-      <section><h2>Milestones</h2><ul id="milestones"></ul></section>
-      <section><h2>Release readiness</h2><ul id="release"></ul></section>
-      <section><h2>Tokens, this session</h2><div id="usage"></div></section>
+      <section><h2>GitHub'daki son commit</h2><div id="commit"></div></section>
+      <section><h2>Test sonuçları</h2><ul id="tests"></ul></section>
+      <section><h2>Güvenlik incelemeleri</h2><ul id="security"></ul></section>
+      <section><h2>Kilometre taşları</h2><ul id="milestones"></ul></section>
+      <section><h2>Sürüm hazırlığı</h2><ul id="release"></ul></section>
+      <section><h2>Bu oturumdaki token kullanımı</h2><div id="usage"></div></section>
     </div>
   </div>
 </div>
 <script>
   const ACTIVE = ['Running', 'Reviewing', 'Testing'];
   const STALE_MINUTES = 10;
+  // Status values stay in English in the data; only their display is translated.
+  const STATUS = { Pending: 'Bekliyor', Running: 'Çalışıyor', Reviewing: 'İnceliyor', Testing: 'Test ediyor', Blocked: 'Engellendi', Completed: 'Tamamlandı', Failed: 'Başarısız' };
   const $ = id => document.getElementById(id);
   // Text only ever reaches the page through textContent, so reported strings cannot inject markup.
   const el = (tag, cls, ...kids) => {
@@ -90,10 +92,10 @@
     return node;
   };
   const list = o => Object.entries(o ?? {}).map(([id, v]) => ({ id, ...v }));
-  const time = iso => iso ? new Date(iso).toLocaleString("en-GB", { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'N/A';
+  const time = iso => iso ? new Date(iso).toLocaleString("tr-TR", { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'N/A';
   const minutesSince = iso => (Date.now() - new Date(iso)) / 60000;
-  const count = n => n.toLocaleString('en-US');
-  const status = s => el('span', `status ${s ?? ''}`, s ?? 'N/A');
+  const count = n => n.toLocaleString('tr-TR');
+  const status = s => el('span', `status ${s ?? ''}`, STATUS[s] ?? 'N/A');
   const item = e => el('li', '', el('div', 'row', el('span', '', e.title ?? e.name ?? e.id), status(e.status)), e.note ? el('div', 'note', e.note) : null);
   const fill = (id, items, empty) => $(id).replaceChildren(...(items.length ? items : [el(id === 'agents' ? 'div' : 'li', 'muted', empty)]));
 
@@ -106,35 +108,35 @@
       el('div', 'row', el('strong', '', a.name ?? a.id), status(a.status)),
       el('div', '', a.task ?? 'N/A'),
       a.note ? el('div', 'note', a.note) : null,
-      el('div', 'note', `Started ${time(a.startedAt)}. Last update ${time(lastSeen)}.`),
-      el('div', 'note', `Output tokens: ${measured?.usage ? count(measured.usage.output) : 'N/A'}`),
-      quiet ? el('div', 'note stale', `No activity for ${Math.floor(minutesSince(lastSeen))} minutes`) : null);
+      el('div', 'note', `Başlangıç: ${time(a.startedAt)}. Son güncelleme: ${time(lastSeen)}.`),
+      el('div', 'note', `Çıktı token'ı: ${measured?.usage ? count(measured.usage.output) : 'N/A'}`),
+      quiet ? el('div', 'note stale', `${Math.floor(minutesSince(lastSeen))} dakikadır hareket yok`) : null);
   }
 
   function usageTable(u) {
     if (!u) return el('div', 'muted', 'N/A');
     const line = (label, key) => el('tr', '', el('td', '', label), el('td', 'num', count(u.coordinator[key])), el('td', 'num', count(u.subagents[key])));
     return el('div', '', el('table', '',
-      el('tr', '', el('th', '', ''), el('th', '', 'Coordinator'), el('th', '', 'Subagents')),
-      line('Output', 'output'), line('Input, uncached', 'input'), line('Cache write', 'cacheWrite'), line('Cache read', 'cacheRead')),
-      el('div', 'note', 'Cost: N/A. Session records contain no billing data.'));
+      el('tr', '', el('th', '', ''), el('th', '', 'Koordinatör'), el('th', '', 'Alt ajanlar')),
+      line('Çıktı', 'output'), line('Girdi, önbelleksiz', 'input'), line('Önbelleğe yazma', 'cacheWrite'), line('Önbellekten okuma', 'cacheRead')),
+      el('div', 'note', 'Maliyet: N/A. Oturum kayıtlarında ücret bilgisi yok.'));
   }
 
   function render() {
     const state = window.state, live = window.live ?? {};
-    if (!state) { $('fresh').textContent = 'No data yet. Run: node eng/agent-dashboard.mjs'; return; }
+    if (!state) { $('fresh').textContent = 'Henüz veri yok. Çalıştır: node eng/agent-dashboard.mjs'; return; }
     const age = minutesSince([state.updatedAt, live.measuredAt].filter(Boolean).sort().at(-1));
-    $('fresh').textContent = age > STALE_MINUTES ? `Not live. Last update ${time(state.updatedAt)}` : `Live. Last report ${time(state.updatedAt)}`;
+    $('fresh').textContent = age > STALE_MINUTES ? `Canlı değil. Son güncelleme: ${time(state.updatedAt)}` : `Canlı. Son bildirim: ${time(state.updatedAt)}`;
     $('fresh').classList.toggle('stale', age > STALE_MINUTES);
 
     const blockers = list(state.blockers).filter(b => b.status !== 'Completed');
-    $('alerts').replaceChildren(...(blockers.length ? [el('section', '', el('h2', '', 'Blockers and errors'), el('ul', '', ...blockers.map(item)))] : []));
+    $('alerts').replaceChildren(...(blockers.length ? [el('section', '', el('h2', '', 'Engeller ve hatalar'), el('ul', '', ...blockers.map(item)))] : []));
 
     const rank = a => ACTIVE.includes(a.status) ? 0 : a.status === 'Completed' ? 2 : 1;
-    fill('agents', list(state.agents).sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt)).map(a => agentCard(a, live)), 'No agent has been started.');
+    fill('agents', list(state.agents).sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt)).map(a => agentCard(a, live)), 'Başlatılmış ajan yok.');
     const tasks = list(state.tasks);
-    fill('open', tasks.filter(t => t.status !== 'Completed').sort((a, b) => (a.status === 'Pending') - (b.status === 'Pending')).map(item), 'Nothing is waiting.');
-    fill('done', tasks.filter(t => t.status === 'Completed').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(item), 'Nothing completed yet.');
+    fill('open', tasks.filter(t => t.status !== 'Completed').sort((a, b) => (a.status === 'Pending') - (b.status === 'Pending')).map(item), 'Bekleyen iş yok.');
+    fill('done', tasks.filter(t => t.status === 'Completed').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(item), 'Henüz tamamlanan iş yok.');
     for (const id of ['tests', 'security', 'milestones', 'release']) fill(id, list(state[id]).map(item), 'N/A');
     $('commit').replaceChildren(live.commit
       ? el('div', '', el('div', '', live.commit.subject), el('div', 'note num', `${live.commit.hash}  ${time(live.commit.date)}`))

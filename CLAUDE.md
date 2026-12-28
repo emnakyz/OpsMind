@@ -22,7 +22,10 @@ Tüm milestone listesi ve durumları: `docs/progress/roadmap.md`.
 ## Dil düzeni
 - **İngilizce:** kod, sınıf/metot isimleri, commit mesajları, kök `README.md`, ADR belgeleri,
   `docs/ai-features/` ve teknik portföy belgeleri.
-- **Türkçe:** `CLAUDE.md`, `docs/progress/`, `docs/learning/`.
+- **Türkçe:** `CLAUDE.md`, `docs/progress/`, `docs/learning/`, `README.tr.md`, `AGENT_DASHBOARD.html` arayüzü.
+- **Ürün:** Varsayılan dil Türkçe, İngilizce tam desteklenir (ADR 0006). Kullanıcıya görünen her yeni metin iki
+  dilde birden eklenir. Gerçek log ve belge alıntıları çevrilmez.
+- `README.md` değişince `README.tr.md` aynı commit'te güncellenir.
 - **Kullanıcıya yapılan tüm açıklamalar:** Türkçe.
 
 ## Repository düzeni
@@ -46,6 +49,18 @@ Kök: `H:\PROJECTS_CLAUDE\OpsMindAI`
 - Docker imaj deposu H diskinde değildir (2026-12-28 kontrolü). Konum taşınana veya kullanıcı onay
   verene kadar imaj indirilmez, container oluşturulmaz.
 - Claude Code'un oturum kayıtları ve geçici klasörü C diskindedir; proje bunu değiştiremez.
+
+## Maliyet politikası (zorunlu, tüm ajanlar için)
+Projenin ek harcama bütçesi **0 TL**'dir. Kullanıcının açık onayı olmadan hiçbir harcama yapılmaz.
+- Mevcut Claude Pro aboneliğinin limitleri dışında ücretli kullanım yok. Extra Usage, otomatik kredi yükleme ve
+  ücretli API etkinleştirilmez.
+- Ücretli servis, lisans, hosting veya abonelik başlatılmaz. Kredi kartı isteyen ücretsiz deneme başlatılmaz.
+- Azure'da kaynak oluşturulmaz.
+- Yapay zekâ için önce yerel ve ücretsiz modeller değerlendirilir.
+- GitHub Actions ve diğer servislerde ücretsiz kota aşılmaz. Repo private iken Actions dakikası sınırlıdır: işler
+  biriktirilip tek push ile gönderilir.
+- Ücret doğurma ihtimali olan işlemden önce maliyeti ve ücretsiz alternatifi kullanıcıya bildir. Maliyet engelinde
+  ücretsiz alternatifle diğer işlere devam et.
 
 ## Çalışma modeli: otonom geliştirme (2026-12-28'den itibaren)
 Kullanıcı rutin geliştirme için sürekli yetki verdi. Eski `DEVAM` bekleme zorunluluğu kalktı. Bir iş

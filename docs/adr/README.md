@@ -45,6 +45,7 @@ Related choices that are intentionally left open, and where they will be decided
 | [0003](0003-react-and-sse.md) | React web client and SSE streaming for AI answers | Accepted |
 | [0004](0004-rag-and-background-indexing.md) | RAG pipeline and background indexing | Accepted |
 | [0005](0005-azure-deployment-and-delivery-quality.md) | Azure deployment target, delivery pipeline and quality analysis | Accepted |
+| [0006](0006-languages.md) | Turkish by default, English in full, further languages by adding files | Accepted |
 
 ## Planned later ADRs
 - AI provider and model selection behind `IChatClient` and `IEmbeddingGenerator` (decided when the AI abstraction milestone starts)
