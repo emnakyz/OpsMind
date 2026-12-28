@@ -4,6 +4,12 @@
 
 [English](README.md) | **Türkçe**
 
+[![CI](https://github.com/emnakyz/OpsMind/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emnakyz/OpsMind/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/emnakyz/OpsMind?include_prereleases)](https://github.com/emnakyz/OpsMind/releases)
+[![License](https://img.shields.io/github/license/emnakyz/OpsMind)](LICENSE)
+
+**[Tanıtım sitesi](https://emnakyz.github.io/OpsMind/)** ve **[etkileşimli demo](https://emnakyz.github.io/OpsMind/demo/)**, kurulum gerekmez.
+
 OpsMind, BT operasyon ekipleri için yapay zekâ destekli bir olay analizi ve bilgi platformudur.
 
 Temel fikri **Incident Memory & AI Investigator** (olay hafızası ve yapay zekâ destekli inceleme): çözülmüş
@@ -89,6 +95,15 @@ Bu tercihlerin gerekçeleri [mimari karar kayıtlarında](docs/adr/README.md) (�
 
 ## Demoyu deneyin
 
+En hızlı yol [tarayıcıdaki demo](https://emnakyz.github.io/OpsMind/demo/). Gerçek API'yi Docker ile çalıştırmak için
+aşağıdaki komuttan sonra <http://127.0.0.1:8080> adresini açın:
+
+```shell
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/emnakyz/opsmind:0.1.0
+```
+
+Kaynaktan çalıştırmak için:
+
 .NET 10 SDK (aşağıya bakın) ve Node.js gerekir. Node.js sürümü 20.19 ya da 22.12 ve üzeri olmalıdır. Hesap veya
 API anahtarı gerekmez.
 
@@ -155,5 +170,5 @@ Bu bölümdeki belgeler İngilizcedir.
 
 ## Lisans
 
-Henüz bir lisans seçilmedi, bu nedenle şimdilik tüm hakları saklıdır. Kaynak kodunu okuyabiliyor olmanız onu
-kullanma, değiştirme veya yeniden dağıtma izni vermez.
+[Apache License 2.0](LICENSE). Web istemcisindeki kütüphanelerin lisansları, her derlemenin istemcinin yanına
+koyduğu `THIRD_PARTY_LICENSES.md` dosyasında listelenir.

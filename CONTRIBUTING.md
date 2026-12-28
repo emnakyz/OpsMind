@@ -3,8 +3,8 @@
 OpsMind is at an early stage and its structure still changes often. Please open an issue before you start on
 anything larger than a small fix, so we can agree on the scope.
 
-**License status:** the project has no license yet, so the terms for outside code contributions are not
-settled. Issues and design feedback are welcome. Please ask in an issue before you write code for a pull request.
+OpsMind is licensed under the [Apache License 2.0](LICENSE). As its section 5 says, a contribution you submit is
+licensed under the same terms unless you state otherwise.
 
 ## Setup
 

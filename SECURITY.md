@@ -5,8 +5,10 @@ data, and never expose it to a network.**
 
 ## Supported versions
 
-There is no release yet. Security fixes go to the latest commit on `main` only. This section will list supported
-versions once v0.1.0 is published.
+| Version | Security fixes |
+|---|---|
+| Latest 0.x release | Yes, in a new release |
+| Older releases | No |
 
 ## Reporting a vulnerability
 

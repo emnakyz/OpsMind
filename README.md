@@ -4,6 +4,12 @@
 
 **English** | [Türkçe](README.tr.md)
 
+[![CI](https://github.com/emnakyz/OpsMind/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emnakyz/OpsMind/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/emnakyz/OpsMind?include_prereleases)](https://github.com/emnakyz/OpsMind/releases)
+[![License](https://img.shields.io/github/license/emnakyz/OpsMind)](LICENSE)
+
+**[Website](https://emnakyz.github.io/OpsMind/)** and **[interactive demo](https://emnakyz.github.io/OpsMind/demo/)**, no installation needed.
+
 OpsMind is an AI-assisted incident analysis and knowledge platform for IT operations teams.
 
 Its central idea is **Incident Memory & AI Investigator**: resolved incidents become searchable evidence for
@@ -88,6 +94,15 @@ The reasoning behind these choices is recorded in the [architecture decision rec
 
 ## Try the demo
 
+The quickest way is the [demo in your browser](https://emnakyz.github.io/OpsMind/demo/). To run the real API with
+Docker, open <http://127.0.0.1:8080> after:
+
+```shell
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/emnakyz/opsmind:0.1.0
+```
+
+To run it from source:
+
 You need the .NET 10 SDK (see below) and Node.js 20.19 or 22.12 and later. No account or API key is needed.
 
 ```shell
@@ -149,5 +164,5 @@ Restore needs access to nuget.org. The build fails if the vulnerability audit ca
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now. Being able to read the source does not
-grant permission to use, modify or redistribute it.
+[Apache License 2.0](LICENSE). The licenses of the libraries in the web client are listed in
+`THIRD_PARTY_LICENSES.md`, which every build puts next to the client.

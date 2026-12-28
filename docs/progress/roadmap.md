@@ -80,4 +80,3 @@ taşınana veya onay verilene kadar bekler. Demo sonrası sıra: M1, M2'nin kala
 | SonarQube Cloud Free plan koşulları doğrulaması ve proje oluşturma izni | 0.8 |
 | Azure bölgesi, abonelik, yönetilen PostgreSQL/Redis/RabbitMQ/depolama ürünleri, IaC aracı, registry, GitHub→Azure kimlik doğrulaması | M20 başında |
 | Docker imaj deposunun konumu (şu an C ve D diskinde) | 0.5 öncesi, kullanıcı |
-| Açık kaynak lisansı ve public yayın | D6 öncesi, kullanıcı |

@@ -1,14 +1,12 @@
 version: 2
 
 # Monthly, because every pull request uses CI minutes. Minor and patch updates arrive as one pull request per ecosystem, major updates one by one.
-# The limit of 0 pauses version updates while the repository is private and CI minutes are limited. Remove it at publication.
 # Not covered: the gitleaks and Trivy versions with their checksums in .github/workflows.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 0
     commit-message:
       prefix: build
     groups:
@@ -19,7 +17,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 0
     commit-message:
       prefix: build
     groups:
@@ -30,7 +27,6 @@ updates:
     directory: /web
     schedule:
       interval: monthly
-    open-pull-requests-limit: 0
     commit-message:
       prefix: build
     groups:
@@ -41,7 +37,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 0
     commit-message:
       prefix: build
     groups:

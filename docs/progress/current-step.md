@@ -34,11 +34,10 @@
 ## Sıradaki iş
 v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog, OpenAPI), **D2** (Incidents modülü),
 **D3** (Incident API'si), **D5** (CI). **D4** (Incident Replay web ekranı). **D7** (Türkçe varsayılan,
-İngilizce tam destek), **D8** (vitrin hazırlığı). Sıradaki: kullanıcının public yayın ve lisans kararı (**D9**, **D6**).
+İngilizce tam destek), **D8** (vitrin hazırlığı). Üzerinde çalışılan: public yayın (**D9**) ve `v0.1.0` (**D6**).
 
 ## Kullanıcı onayı bekleyenler
 - Docker imaj deposunun H diskine taşınması veya mevcut konum için onay
-- Lisans seçimi ve public yayın.
 
 ## Alınan kararlar
 | Konu | Karar |
@@ -58,6 +57,7 @@ v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog,
 | React iskeleti | İlk çalışan API (M1) sonrası M2'de: shell, routing, API bağlantısı |
 | 50 AI özelliği | Aday liste; değer/risk/maliyet değerlendirmesi sonrası, ADR ile `Not implemented` da olabilir |
 | Onaylı paketler (2026-12-28) | `Serilog.AspNetCore` 10.0.0, `Microsoft.AspNetCore.OpenApi` 10.0.16, `react`/`react-dom` 19.3.1, `vite` 8.4.6, `@vitejs/plugin-react` 6.4.0, `typescript` 7.1.2, `@types/react` 19.3.4, `@types/react-dom` 19.3.0, `@playwright/test` 1.66.1 |
+| Lisans ve yayın | 2026-12-28: kullanıcı mevcut repoyu public yapmayı ve Apache-2.0 lisansını onayladı |
 | Telemetri | `eng/env.ps1` .NET CLI ve MTP telemetrisini süreç seviyesinde kapatır, HTTPS geliştirme sertifikası üretimini engeller |
 | IDE | .NET 10 için Visual Studio 2022 resmi olarak yeterli değil. Başlangıçta Claude Code + .NET CLI; VS 2026 veya alternatif IDE ayrıca değerlendirilecek |
 | Node | Kurulu Node 20.19 seçilen Vite 8 sürümünün gereksinimini karşılıyor; demo için yükseltme yok |

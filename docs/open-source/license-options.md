@@ -1,7 +1,7 @@
 # License options
 
-OpsMind has no license yet, so all rights are reserved. This page compares three options for the owner's
-decision. It is an engineering summary, not legal advice.
+**Decision, 2026-12-28: Apache-2.0**, chosen by the owner. The text is in [LICENSE](../../LICENSE). This page keeps the
+comparison that led to it. It is an engineering summary, not legal advice.
 
 ## Comparison
 

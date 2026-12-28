@@ -1,7 +1,7 @@
 # Good first issues
 
 These are starter tasks for new contributors. They are not GitHub issues yet. Read
-[CONTRIBUTING.md](../../CONTRIBUTING.md) first, including the note on license status.
+[CONTRIBUTING.md](../../CONTRIBUTING.md) first.
 
 ## 1. Reject references from `src/` to projects outside `src/`
 
