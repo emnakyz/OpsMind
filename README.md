@@ -1,0 +1,116 @@
+# OpsMind
+
+OpsMind is an AI-assisted incident analysis and knowledge platform for IT operations teams.
+
+Its central idea is **Incident Memory & AI Investigator**: resolved incidents become searchable evidence for
+new ones, and every analysis points to the evidence behind it. The interactive **Incident Replay** lets you
+move along an incident's timeline. The analysis shown at time T uses only evidence that was available at T,
+so you can see what could have been known at each moment, without hindsight.
+
+> **Project status:** early development. The repository currently contains the solution skeleton and its
+> enforced module boundaries. There is no runnable application yet.
+
+## Features
+
+| Area | What it covers | Status |
+|---|---|---|
+| Solution skeleton | .NET 10 solution with a shared building-blocks project and two module projects (Identity, Tenancy) that contain no features yet | Working |
+| Module boundaries | Architecture tests that fail when a module depends on another module, or when a new project is left out of the checks | Working |
+| Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
+| API host | ASP.NET Core host with health endpoints and safe defaults | In development |
+| Incidents module | Incident Replay, rule-based analysis and similar incidents. This first version does not call a language model | In development |
+| Incident Replay web screen | React + TypeScript timeline, using synthetic data | Planned (v0.1.0) |
+| Continuous integration | Build, test, secret and dependency scanning | Planned (v0.1.0) |
+| Identity and tenancy | Authentication, authorization, tenant isolation | Planned (M1) |
+| AI provider abstraction | Provider chosen by configuration, streamed answers | Planned (M3) |
+| Knowledge base | Document ingestion, retrieval, answers with citations | Planned (M4 to M6) |
+| Evaluation | Golden dataset, groundedness and citation metrics | Planned (M8) |
+| Model-assisted incident analysis | Triage, diagnostic reasoning, action plans | Planned (M9) |
+| Tools and approvals | Tool calls with side effects run only after human approval | Planned (M10) |
+
+The full milestone list with acceptance criteria is in the [roadmap](docs/progress/roadmap.md) (in Turkish).
+
+## Architecture
+
+OpsMind is a modular monolith. Each module is one project, and modules may depend only on `BuildingBlocks`,
+never on each other.
+
+```mermaid
+flowchart TB
+    web["React web client<br/>(planned)"]
+    api["API host<br/>(in development)"]
+
+    subgraph modules["Modules"]
+        incidents["Incidents<br/>(in development)"]
+        identity["Identity<br/>(project exists, no features)"]
+        tenancy["Tenancy<br/>(project exists, no features)"]
+        later["Knowledge, Documents, Retrieval,<br/>AI Orchestration, Approvals and others<br/>(planned)"]
+    end
+
+    bb["BuildingBlocks<br/>(exists)"]
+    workers["Ingestion and automation workers<br/>(planned)"]
+    infra["PostgreSQL + pgvector, Redis,<br/>RabbitMQ, object storage<br/>(planned)"]
+
+    web -.-> api
+    api -.-> modules
+    workers -.-> modules
+    identity --> bb
+    tenancy --> bb
+    incidents -.-> bb
+    later -.-> bb
+    modules -.-> infra
+
+    classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
+    classDef dev fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#78350f
+    classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
+    class bb,identity,tenancy exists
+    class api,incidents dev
+    class web,later,workers,infra planned
+```
+
+Solid arrows are references that exist in the code today. Dotted arrows are not in place yet.
+
+The reasoning behind these choices is recorded in the [architecture decision records](docs/adr/README.md):
+
+- [0001: Modular monolith and background workers](docs/adr/0001-modular-monolith-and-workers.md)
+- [0002: Responsibilities of .NET Aspire and Docker Compose](docs/adr/0002-aspire-and-docker-compose.md)
+- [0003: React web client and SSE streaming](docs/adr/0003-react-and-sse.md)
+- [0004: RAG pipeline and background indexing](docs/adr/0004-rag-and-background-indexing.md)
+- [0005: Azure deployment target, delivery pipeline and quality analysis](docs/adr/0005-azure-deployment-and-delivery-quality.md)
+
+## Build and test
+
+You need a .NET 10 SDK from the 10.0.4xx band, version 10.0.401 or later. The version is pinned in
+[`global.json`](global.json). Run these commands from the repository root:
+
+```shell
+dotnet build OpsMind.slnx
+dotnet test --solution OpsMind.slnx
+```
+
+Restore needs access to nuget.org. The build fails if the vulnerability audit cannot run or finds an advisory.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/OpsMind.BuildingBlocks/` | Code shared by all modules |
+| `src/Modules/` | One project per module |
+| `tests/OpsMind.ArchitectureTests/` | Module boundary tests |
+| `docs/adr/` | Architecture decision records |
+| `docs/progress/` | Roadmap and current status (in Turkish) |
+| `docs/learning/` | Code walkthrough (in Turkish) |
+| `docs/open-source/` | License comparison and starter tasks |
+| `eng/` | Optional development scripts |
+
+## Contributing and security
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, conventions and tests.
+- [SECURITY.md](SECURITY.md) explains how to report a vulnerability. Please do not open a public issue for one.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) applies to all project spaces.
+- [CHANGELOG.md](CHANGELOG.md) lists notable changes.
+
+## License
+
+No license has been chosen yet, so all rights are reserved for now. Being able to read the source does not
+grant permission to use, modify or redistribute it.

@@ -1,0 +1,78 @@
+# Threat Model
+
+Baseline date: 2026-12-28. Review this document when a milestone adds an entry point, a data store or an external
+service, and update the status column in the same pull request that delivers a control.
+
+OpsMind has no authentication and no released version. Most of this document describes the planned design, not
+protection that exists today. See [SECURITY.md](../../SECURITY.md) for how to report a vulnerability.
+
+## Controls that exist today
+
+| Control | Where | Limit |
+|---|---|---|
+| NuGet vulnerability audit | `Directory.Build.props` | Covers direct and transitive NuGet packages with a known advisory. It does not detect a malicious package without one. |
+| Secret file patterns | `.gitignore` | Stops common files such as `.env`, `secrets.json` and private keys. It does not detect a secret typed into a tracked file. |
+| Module boundary tests | `tests/OpsMind.ArchitectureTests` | Check dependencies between modules. They do not check authorization or tenant filters. |
+
+## Assets
+
+| Asset | Why it matters |
+|---|---|
+| Tenant data: incidents, logs, documents | May contain customer data, internal hostnames and credentials pasted by mistake |
+| Embeddings and search indexes | Derived from tenant data, so they need the same protection as the source |
+| Credentials: model provider, database, broker, storage | Give direct access to data or cause cost |
+| Tool permissions and approval records | Decide which side effects can run and who allowed them |
+| Audit and application logs | Needed for investigation, and can leak data themselves |
+| Source code and build pipeline | A compromise reaches every installation |
+
+## Trust boundaries
+
+1. **Browser to API.** All client input is untrusted, including tenant and record identifiers.
+2. **Tenant to tenant.** Tenants share the application and the database. The boundary is enforced in code and queries.
+3. **Uploaded content to workers.** Documents and logs are untrusted files and untrusted text.
+4. **API and workers to the model provider.** Data leaves the system, and the response is untrusted.
+5. **Model to tools.** A model can propose an action. Only application code and a human can authorize it.
+6. **Application to infrastructure.** Database, cache, broker and object storage hold data from all tenants.
+7. **Third-party code to the build.** Packages, build actions and container images run with our privileges.
+
+## Threats
+
+`ASVS` is the OWASP Application Security Verification Standard 5.0.0 (chapter), `A..:2025` the OWASP Top 10, and
+`LLM..:2026` the OWASP Top 10 for LLM Applications.
+
+Status values: **Not started**, **Partial** (some control exists) and **Done** (control and test exist).
+
+| # | Threat | Planned control | OWASP reference | Milestone | Status |
+|---|---|---|---|---|---|
+| T1 | A user reads or changes another tenant's data by changing an identifier or through a query without a tenant filter | Tenant taken from the authenticated identity, never from request input. Tenant filter on every query. Records of another tenant return 404. Isolation tests. | ASVS V8; A01:2025 | M1 | Not started |
+| T2 | An anonymous caller uses the API | Authentication on every endpoint by default, with explicit exceptions such as health checks | ASVS V6; A07:2025 | M1 | Not started |
+| T3 | A malicious upload exhausts resources, escapes its storage path or exploits a parser | Size, type and page limits; content check instead of trusting the extension; decompression limits; generated storage names; parsing in the worker with a timeout | ASVS V5; A06:2025, A10:2025 | M4 (screenshots: M16) | Not started |
+| T4 | Retrieval returns chunks the user may not read, or a cached answer crosses tenants | Tenant and document access filters inside the search query, before ranking. Deleting a document removes its chunks and embeddings. Cache keys include tenant and access scope. | ASVS V8; LLM09:2026, LLM02:2026 | M5 (cache: M15) | Not started |
+| T5 | Text in a log or document instructs the model to leak data or change its answer | Treat retrieved text as data and keep it separate from instructions. Give the model no secrets and no data the user cannot read. Injection test set. | LLM01:2026, LLM08:2026 | M13 | Not started |
+| T6 | A tenant user plants false content that later answers present as fact | Source and uploader recorded per document. Every answer cites its evidence. Invalid citations rejected. | LLM05:2026, LLM07:2026 | M4, M6 | Not started |
+| T7 | Model output runs as script in the browser, or reaches a query, command or URL | Validate output against a schema. Render it as text or sanitized Markdown without remote images. Never build SQL or shell commands from it. | ASVS V1, V3; A05:2025; LLM10:2026 | M3 (schema), M7 (rendering) | Not started |
+| T8 | A model triggers a harmful action, or an approval is reused for different arguments | Tool allowlist with narrow permissions. Human approval bound to user, tenant, tool and exact arguments; single use, with expiry. Authorization checked again at execution. Audit record. | ASVS V2, V8; LLM03:2026 | M10 (MCP: M12) | Not started |
+| T9 | Secrets or personal data reach logs, traces or the model provider | Structured logs without request bodies, prompts or document text by default. Redaction before logging and before provider calls, with tests. | ASVS V14, V16; A09:2025; LLM02:2026 | M13 (safe log defaults: M0, step 0.4) | Not started |
+| T10 | A user or a loop causes excessive cost or load | Rate limits, token budgets per tenant, limits on input size and agent steps, timeouts | ASVS V2; LLM06:2026 | M13 | Not started |
+| T11 | A vulnerable or malicious dependency, build action or image enters the product | NuGet audit (exists). Dependency and secret scanning in CI, build actions pinned to a commit, least-privilege workflow tokens, npm lock file, images pinned by digest. | ASVS V15; A03:2025, A08:2025; LLM04:2026 | M0, step 0.8 | Partial |
+| T12 | A credential is committed to the repository | Ignore patterns (exist). User Secrets or environment variables in development. Secret scanning in CI and push protection on GitHub. | ASVS V13; A02:2025 | M0, step 0.8 | Partial |
+| T13 | A module bypasses another module's access checks | Modules depend only on `BuildingBlocks` (tested). Internal types stay `internal` (not tested yet). | ASVS V15; A06:2025 | M0 | Partial |
+
+## Order of work
+
+- **T1 and T2 block any shared deployment.** Until M1 is complete, bind the API to localhost and use synthetic data.
+- **T5 and T9 should not wait for the whole of M13.** Untrusted documents reach a model in M6, and tools arrive in M10.
+  M13 depends only on M3, so its injection tests and redaction can be delivered before M6.
+- **T8 is the main limit on damage from T5.** Prompt injection cannot be fully prevented, so approval and permission
+  checks must hold even when the model is fully controlled by an attacker.
+
+## Not covered yet
+
+Azure hosting (M20), realtime voice (M18), backup and recovery, and physical or insider attacks on the hosting
+provider. Add them when the related milestone starts.
+
+## Sources
+
+- [OWASP ASVS 5.0.0](https://asvs.owasp.org/)
+- [OWASP Top 10:2025](https://top10.owasp.org/2025)
+- [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/)
