@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RequestError, type Failure } from './api';
+import { failureOf, type Failure } from './api';
 import { useLanguage } from './i18n';
 
 export type Loaded<T> =
@@ -63,11 +63,4 @@ function useRequest<T>(
     return () => controller.abort();
     // `load` may be a new function on every render; the key identifies the request.
   }, [key, settled]);
-}
-
-function failureOf(error: unknown): Failure {
-  if (!navigator.onLine) return 'offline';
-  // fetch reports an unreachable server as a TypeError.
-  if (error instanceof TypeError) return 'unreachable';
-  return error instanceof RequestError ? error.failure : 'unexpected';
 }

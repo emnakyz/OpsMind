@@ -13,7 +13,8 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
+    "allowJs": true,
     "noEmit": true
   },
-  "include": ["src", "site", "e2e", "e2e-site", "vite.config.ts", "playwright.config.ts", "playwright.site.config.ts"]
+  "include": ["src", "site", "e2e", "e2e-site", "e2e-accounts", "vite.config.ts", "playwright.config.ts", "playwright.site.config.ts", "playwright.accounts.config.ts"]
 }

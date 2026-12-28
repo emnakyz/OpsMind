@@ -11,6 +11,17 @@ export const en: Messages = {
   demoNote:
     'Demo mode: conclusions come from fixed rules, not from a language model. All incidents, systems and logs are synthetic.',
 
+  starting: 'Opening OpsMind',
+  startFailed: 'OpsMind could not be opened',
+  signIn: 'Sign in',
+  signingIn: 'Signing in',
+  signInIntro: 'Sign in to see the incidents of your organization.',
+  sessionExpired: 'Your session has ended. After you sign in you return to where you were.',
+  email: 'Email',
+  password: 'Password',
+  signOut: 'Sign out',
+  signOutFailed: 'You could not be signed out and your session is still open. Try again.',
+
   loadingIncident: 'Loading the incident',
   incidentFailed: 'The incident could not be loaded',
   noIncidents: 'No incidents yet',
@@ -22,6 +33,8 @@ export const en: Messages = {
     offline: 'You are offline. Reconnect and try again.',
     unreachable: 'The OpsMind server cannot be reached.',
     notFound: 'This incident does not exist.',
+    signInRejected: 'The email or password is wrong, or the account cannot be used right now.',
+    signedOut: 'Your session has ended. Sign in again.',
     tooMany: 'Too many requests. Wait a minute and try again.',
     unexpected: 'The server gave an unexpected answer. Try again.',
   },

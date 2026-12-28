@@ -1,7 +1,7 @@
 # Security Policy
 
-OpsMind is in early development. **It has no authentication yet. Run it only on your own machine, with synthetic
-data, and never expose it to a network.**
+OpsMind is in early development. **The demo mode has no sign-in. Run it only on your own machine and never expose it to
+a network.** Accounts mode has been reviewed and tested by the project itself only. Use synthetic data in both.
 
 ## Supported versions
 
@@ -50,8 +50,10 @@ Out of scope:
 
 | Area | Current state | Planned |
 |---|---|---|
-| Authentication and authorization | None | M1 |
-| Tenant isolation | Queries filter by tenant and tests cover it, but the tenant is a fixed demo value, not an authenticated identity | M1 |
+| Password reset, multi-factor authentication, single sign-on | None. An operator creates accounts | Not scheduled |
+| Roles | Every account of a tenant has the same rights | M10 |
+| Second barrier for tenant isolation in the database (row-level security) | Isolation is enforced in code and covered by tests | With the first tenant data in the database |
+| Encryption of the session key files at rest | None. Protect the directory in `DataProtection:KeysDirectory` | Deployment |
 | Document upload validation | No upload feature | M4 |
 | Access control on retrieved documents | No retrieval feature | M5 |
 | Human approval for tool calls | No tool feature | M10 |

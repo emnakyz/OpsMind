@@ -63,7 +63,7 @@ export interface Analysis {
   }[];
 }
 
-export type Failure = 'offline' | 'unreachable' | 'notFound' | 'tooMany' | 'unexpected';
+export type Failure = 'offline' | 'unreachable' | 'notFound' | 'tooMany' | 'signInRejected' | 'signedOut' | 'unexpected';
 
 export class RequestError extends Error {
   readonly failure: Failure;
@@ -75,7 +75,7 @@ export class RequestError extends Error {
 }
 
 // The public website has no server; scripts/export-demo.mjs saves the answers of the API as files.
-const EXPORTED = import.meta.env.MODE === 'site';
+export const EXPORTED = import.meta.env.MODE === 'site';
 
 const urlOf = (path: string, language: string) => (EXPORTED
   ? `${import.meta.env.BASE_URL}demo-data/${language}${path || '/index'}.json`
@@ -83,10 +83,21 @@ const urlOf = (path: string, language: string) => (EXPORTED
 
 async function get<T>(path: string, language: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(urlOf(path, language), { signal, headers: { 'Accept-Language': language } });
+  if (response.status === 401) {
+    dispatchEvent(new Event('opsmind:signed-out'));
+    throw new RequestError('signedOut');
+  }
   if (!response.ok) {
     throw new RequestError(response.status === 404 ? 'notFound' : response.status === 429 ? 'tooMany' : 'unexpected');
   }
   return response.json() as Promise<T>;
+}
+
+export function failureOf(error: unknown): Failure {
+  if (!navigator.onLine) return 'offline';
+  // fetch reports an unreachable server as a TypeError.
+  if (error instanceof TypeError) return 'unreachable';
+  return error instanceof RequestError ? error.failure : 'unexpected';
 }
 
 export const listIncidents = (language: string, signal: AbortSignal) => get<IncidentSummary[]>('', language, signal);

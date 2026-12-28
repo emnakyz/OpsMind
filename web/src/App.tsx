@@ -1,73 +1,47 @@
-import { useEffect, useRef, useState } from 'react';
-import { listIncidents, loadIncident } from './api';
+import { useState } from 'react';
+import type { Failure } from './api';
 import { Brand } from './Brand';
 import { useLanguage } from './i18n';
 import { LanguagePicker } from './LanguagePicker';
 import { Notice } from './Notice';
-import { ReplayScreen } from './ReplayScreen';
+import { useSession } from './session';
+import { SignIn } from './SignIn';
 import { ThemeToggle } from './ThemeToggle';
-import { useLoad } from './useLoad';
-
-const requestedIncident = () => new URLSearchParams(location.search).get('incident');
+import { Workspace } from './Workspace';
 
 export function App() {
-  const { t } = useLanguage();
-  const { result: list, retry: retryList } = useLoad('incidents', (_, language, signal) => listIncidents(language, signal));
-  const [selected, setSelected] = useState(requestedIncident);
-  const incidentId = selected ?? (list.state === 'ready' ? list.value[0]?.id : undefined) ?? null;
-  const { result: incident, retry: retryIncident } = useLoad(incidentId, loadIncident);
-  const main = useRef<HTMLElement>(null);
+  const { t, language } = useLanguage();
+  const { current, retry, signIn, signOut } = useSession(language);
+  const [signOutFailure, setSignOutFailure] = useState<Failure | null>(null);
 
-  useEffect(() => {
-    const onPopState = () => setSelected(requestedIncident());
-    addEventListener('popstate', onPopState);
-    return () => removeEventListener('popstate', onPopState);
-  }, []);
-
-  function select(id: string) {
-    history.pushState(null, '', `?incident=${encodeURIComponent(id)}`);
-    setSelected(id);
-  }
-
-  // A shared link opens its incident even when the list is unavailable.
-  const failed = incident.state === 'failed' ? { failure: incident.failure, retry: retryIncident }
-    : list.state === 'failed' && !incidentId ? { failure: list.failure, retry: retryList }
-      : null;
-
-  function retryFailed() {
-    // The button that had the focus is about to disappear.
-    main.current?.focus();
-    failed?.retry();
+  if (current.state === 'ready' && (current.session.mode === 'Demo' || current.session.user)) {
+    const { user } = current.session;
+    return (
+      <Workspace
+        key={user?.email}
+        account={user && (
+          <div className="account">
+            <span className="who">{user.displayName}<small>{user.tenantName}</small></span>
+            <button type="button" className="quiet" onClick={async () => setSignOutFailure(await signOut())}>{t.signOut}</button>
+            {/* A failed sign-out must never look like a successful one. */}
+            {signOutFailure && <p role="alert">{t.signOutFailed}</p>}
+          </div>
+        )}
+      />
+    );
   }
 
   return (
     <>
       <header className="top">
         <Brand />
-        {list.state === 'ready' && list.value.length > 0 && (
-          <label className="picker">
-            <span>{t.incident}</span>
-            <select value={incidentId ?? ''} onChange={(event) => select(event.target.value)}>
-              {!list.value.some(({ id }) => id === incidentId) && <option value={incidentId ?? ''}>{incidentId}</option>}
-              {list.value.map(({ id, title }) => <option key={id} value={id}>{id}: {title}</option>)}
-            </select>
-          </label>
-        )}
-        <div className="preferences">
-          <LanguagePicker />
-          <ThemeToggle />
-        </div>
+        <div className="preferences"><LanguagePicker /><ThemeToggle /></div>
       </header>
-      <main ref={main} tabIndex={-1}>
-        {failed ? <Notice title={t.incidentFailed} detail={t.failure[failed.failure]} onRetry={retryFailed} />
-          : list.state === 'ready' && list.value.length === 0 && !incidentId
-            ? <Notice title={t.noIncidents} detail={t.noIncidentsDetail} />
-            : incident.state === 'ready' ? <ReplayScreen key={incidentId} {...incident.value} />
-              : <Notice title={t.loadingIncident} busy />}
+      <main>
+        {current.state === 'ready' ? <SignIn expired={current.expired} onSignIn={signIn} />
+          : current.state === 'failed' ? <Notice title={t.startFailed} detail={t.failure[current.failure]} onRetry={retry} />
+            : <Notice title={t.starting} busy />}
       </main>
-      <footer>
-        <p>{t.demoNote}</p>
-      </footer>
     </>
   );
 }

@@ -123,3 +123,15 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
 - **Kod akışı:** `npm run build:site` aynı React bileşenlerini derler, sonra gerçek API'yi başlatıp demonun sorabileceği tüm
   yanıtları dosyaya yazar. Site ürünün vermediği bir sonucu gösteremez.
 - **Container:** Chiseled imajda shell yoktur ve süreç root değildir. Türkçe kültür için ICU içeren `extra` varyantı gerekir.
+
+### M1 — Hesaplar, oturum ve kiracı izolasyonu (ADR 0007)
+- **Önemli dosyalar:** `src/OpsMind.Api/Accounts.cs`, `SessionEndpoints.cs`, `OperatorCommands.cs`, Identity modülünde `Accounts.cs`.
+- **Kod akışı:** Bağlantı cümlesi varsa hesap modu açılır. Çerezin içeriği şifrelidir; oturumun kendisi
+  veritabanında bir satırdır ve her istekte kontrol edilir. Kiracı yalnızca oturumdan okunur.
+- **Tuzaklar:**
+  - Hatalı deneme, parola kontrolünden önce tek SQL cümlesiyle sayılır. Önce okuyup sonra yazmak, paralel isteklerin
+    sınırdan fazla parola denemesine izin verirdi.
+  - Kilit yalnızca yeni girişi engeller. İlk tasarımda açık oturumları da kapatıyordu; e-postayı bilen herkes kullanıcıyı
+    sistemden atabilirdi.
+  - Bilinmeyen hesapta da parola doğrulaması yapılır, yoksa yanıt süresi hesabın varlığını ele verir.
+- **Bilinen sınırlar:** Parola sıfırlama, rol ve çok faktörlü doğrulama yok. Hesap silmek veya kiracı kapatmak SQL ister.

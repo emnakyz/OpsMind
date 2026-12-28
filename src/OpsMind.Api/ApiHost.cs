@@ -2,6 +2,8 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
+using OpsMind.BuildingBlocks;
 using OpsMind.Modules.Incidents;
 using Serilog;
 using Serilog.Events;
@@ -35,6 +37,13 @@ public static class ApiHost
         builder.Services.AddRateLimiter(ConfigureRateLimiter);
         builder.Services.AddIncidentsModule();
 
+        var connectionString = Accounts.FindConnectionString(builder.Configuration);
+        if (connectionString is not null)
+        {
+            Accounts.AddModules(builder.Services, connectionString);
+            Accounts.AddSessions(builder);
+        }
+
         var app = builder.Build();
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -58,15 +67,59 @@ public static class ApiHost
 
         // After the static files, which carry both languages and do not vary.
         app.UseRequestLanguage();
+        app.Use(AcceptOnlyJsonAsync);
+
+        if (connectionString is not null)
+        {
+            // After the static client, which everybody may load to sign in.
+            app.UseAuthentication();
+            app.UseAuthorization();
+
+            // Answers now belong to one user, so neither a browser nor a proxy keeps them.
+            app.Use((context, next) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return next(context);
+            });
+        }
 
         // Live: the process answers. Ready: every registered dependency check passes.
-        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).DisableRateLimiting();
-        app.MapHealthChecks("/health/ready").DisableRateLimiting();
+        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).DisableRateLimiting().AllowAnonymous();
+        app.MapHealthChecks("/health/ready").DisableRateLimiting().AllowAnonymous();
 
-        app.MapOpenApi();
-        app.MapIncidentEndpoints();
+        app.MapOpenApi().AllowAnonymous();
+
+        var texts = ApiTexts.Load();
+        if (connectionString is null)
+        {
+            var demoTenant = new TenantId(app.Configuration.GetValue<Guid>("Demo:TenantId"));
+            app.MapDemoSessionEndpoints();
+            app.MapIncidentEndpoints(_ => demoTenant, texts);
+        }
+        else
+        {
+            app.MapSessionEndpoints(texts);
+            app.MapIncidentEndpoints(context => context.User.GetTenant(), texts);
+        }
 
         return app;
+    }
+
+    // Other sites can send forms and plain text without asking first, but not JSON. Together with SameSite this stops cross-site request forgery.
+    private static Task AcceptOnlyJsonAsync(HttpContext context, RequestDelegate next)
+    {
+        var request = context.Request;
+        var changesState = !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && !HttpMethods.IsOptions(request.Method);
+        var isJson = MediaTypeHeaderValue.TryParse(request.ContentType, out var type) && type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase);
+
+        // DELETE usually has no body and therefore no type. A form cannot send it.
+        if (!changesState || isJson || (HttpMethods.IsDelete(request.Method) && request.ContentType is null) || !request.Path.StartsWithSegments("/api"))
+        {
+            return next(context);
+        }
+
+        context.Response.StatusCode = StatusCodes.Status415UnsupportedMediaType;
+        return Task.CompletedTask;
     }
 
     private static LogEventLevel LevelFor(HttpContext context, double elapsedMilliseconds, Exception? exception) =>
@@ -78,14 +131,17 @@ public static class ApiHost
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-        // shortcut: per process and per client address, move to a shared store and per-tenant limits when there is more than one instance or real authentication.
-        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, IPAddress>(context =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress ?? IPAddress.None,
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimit:PermitsPerMinute", 300),
-                    Window = TimeSpan.FromMinutes(1),
-                }));
+        // shortcut: per process and per client address, move to a shared store and per-tenant limits when there is more than one instance. Behind a proxy all clients share its address until forwarded headers are configured.
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, IPAddress>(context => PerAddress(context, "RateLimit:PermitsPerMinute", 300));
+        options.AddPolicy(SessionEndpoints.SignInRateLimit, context => PerAddress(context, "RateLimit:SignInsPerMinute", 10));
     }
+
+    private static RateLimitPartition<IPAddress> PerAddress(HttpContext context, string setting, int defaultLimit) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress ?? IPAddress.None,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue(setting, defaultLimit),
+                Window = TimeSpan.FromMinutes(1),
+            });
 }

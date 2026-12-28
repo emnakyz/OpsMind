@@ -15,6 +15,8 @@ internal sealed class RunningApi : IAsyncDisposable
 
     public HttpClient Client { get; }
 
+    public IServiceProvider Services => _app.Services;
+
     public static async Task<RunningApi> StartAsync(Action<WebApplication>? configure = null, params string[] args)
     {
         var app = ApiHost.Build(["--urls", "http://127.0.0.1:0", "--contentRoot", AppContext.BaseDirectory, "--Serilog:MinimumLevel:Default", "Fatal", .. args]);

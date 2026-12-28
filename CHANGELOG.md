@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Accounts mode with PostgreSQL: sign-in, server-side sessions, lockout, and isolation of every tenant's incidents.
+  The demo without a database is unchanged.
+- Operator commands `migrate`, `create-tenant` and `create-user`.
+- PostgreSQL 18 with pgvector for local development in `deploy/compose.yml`.
+
+### Fixed
+
+- The address keeps the last moment when the language changes right after moving on the timeline.
+
 ## [0.1.0] - 2026-12-28
 
 The first usable demo: replay a synthetic incident and see what could be known at each moment. It has no

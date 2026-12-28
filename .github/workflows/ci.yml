@@ -43,6 +43,17 @@ jobs:
   web:
     name: Web client
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        # Keep in step with deploy/compose.yml.
+        image: pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+        env:
+          POSTGRES_USER: opsmind
+          # Exists only for this job, on this runner.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd "pg_isready --username opsmind" --health-interval 5s --health-timeout 3s --health-retries 12
     timeout-minutes: 15
     env:
       DOTNET_NOLOGO: 1
@@ -67,6 +78,11 @@ jobs:
       # The runner image already contains Microsoft Edge.
       - run: npm run test:e2e
         working-directory: web
+      # Browser, API and PostgreSQL together.
+      - run: npm run test:accounts
+        working-directory: web
+        env:
+          ConnectionStrings__OpsMind: Host=127.0.0.1;Database=opsmind_e2e;Username=opsmind
       # The public website, tested here because pages.yml only runs once the repository is public.
       - run: npm run build:site
         working-directory: web
