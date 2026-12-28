@@ -23,20 +23,28 @@
 - **0.3b** Doküman senkronu ve skill hazırlığı: `/opsmind-step` project skill'i
   (`.claude/skills/opsmind-step/SKILL.md`) oluşturuldu ve doğrulandı (frontmatter geçerli,
   `disable-model-invocation: true`, `/opsmind-step durum` çalıştı). Bu doküman gerçek duruma göre
-  güncellendi. Skill dosyası ve bu güncelleme henüz commit edilmedi (kullanıcı onayı bekleniyor)
+  güncellendi. Skill dosyası ve doküman güncellemesi `main` branch'ine commit edilip push edildi
+  (`chore: add opsmind-step skill and sync progress docs`)
+- **0.3c** Ürün mimarisi ve yol haritası (yalnızca doküman): beş ADR (0001–0005, hepsi `Accepted`),
+  `docs/adr/README.md` indeksi ve `docs/progress/roadmap.md` (M0–M20, kabul kriterleri ve bağımlılıklar).
+  Kod, paket ve altyapı değişmedi (tamamlandı)
+- **Çalışma modeli** (2026-12-28): otonom geliştirme kuralları (`CLAUDE.md`), `eng/env.ps1` H diski
+  yönlendirmesi ve `AGENT_DASHBOARD.html` paneli eklendi (tamamlandı)
 
-## Sıradaki adım
-Henüz sunulmadı. Sıradaki adım **ürün mimarisi / yol haritası güncellemesi**: kullanıcının ürün yönü
-kararları (aşağıda "Açık konular") ayrı bir adımda ele alınacak. React, Aspire, Docker, SSE, RAG,
-RabbitMQ, Azure, SonarQube ve agent workflow kararlarının ayrıntıları o adıma aittir, burada
-yazılmaz. **0.4 (API host, Serilog, health) uygulaması, ürün mimarisi / yol haritası adımından sonra
-planlanacak.** Her adım kendi `DEVAM`'ını ister.
+## Sıradaki iş
+v0.1.0 demo yolu (`roadmap.md`, D1–D6). Üzerinde çalışılan: **D1 (0.4 API host)** ve **D2 (Incidents modülü)**.
+
+## Kullanıcı onayı bekleyenler
+- Paket kurulumu: `Serilog.AspNetCore` 10.0.0, `Microsoft.AspNetCore.OpenApi` 10.0.16, React 19.3.1, Vite 8.4.6,
+  TypeScript 7.1.2, Playwright 1.66.1
+- Docker imaj deposunun H diskine taşınması veya mevcut konum için onay
+- Lisans seçimi ve public yayın
 
 ## Alınan kararlar
 | Konu | Karar |
 |---|---|
 | Solution adı / root namespace | `OpsMind` / `OpsMind` |
-| Repository kökü | `C:\PROJECTS_CLAUDE\OpsMindAI` |
+| Repository kökü | `H:\PROJECTS_CLAUDE\OpsMindAI` |
 | Klasör düzeni | `src/`, `tests/`, `docs/`, `web/`, `deploy/` |
 | Ana branch | `main` |
 | Solution formatı | `.slnx` |
@@ -49,11 +57,9 @@ planlanacak.** Her adım kendi `DEVAM`'ını ister.
 | Docker Compose | IDE'den bağımsız taşınabilir çalıştırma, demo/deployment. Aynı servis tanımı Aspire ile tekrarlanmaz; ayrı ADR'ler |
 | React iskeleti | İlk çalışan API (M1) sonrası M2'de: shell, routing, API bağlantısı |
 | 50 AI özelliği | Aday liste; değer/risk/maliyet değerlendirmesi sonrası, ADR ile `Not implemented` da olabilir |
-| Build/test komutları | Adımın DOĞRULAMA bölümünde belirtilmişse aynı `DEVAM` kapsamında çalışır; bağımsızsa önce `TEST ET` planı |
-| `DEVAM` kapsamı | Yalnızca en son sunulan adım veya alt adım |
-| Salt okunur listeye eklenenler | `docker info`, `git config --get` (ve sürüm/durum sorguları) |
+| Telemetri | `eng/env.ps1` .NET CLI ve MTP telemetrisini süreç seviyesinde kapatır, HTTPS geliştirme sertifikası üretimini engeller |
 | IDE | .NET 10 için Visual Studio 2022 resmi olarak yeterli değil. Başlangıçta Claude Code + .NET CLI; VS 2026 veya alternatif IDE ayrıca değerlendirilecek |
-| Node | Node 20 Foundation için engel değil. M2'den önce Node 24 LTS geçişi ayrı adım |
+| Node | Kurulu Node 20.19 seçilen Vite 8 sürümünün gereksinimini karşılıyor; demo için yükseltme yok |
 | .NET 10 SDK | Kuruldu (10.0.401; runtime 10.0.12: NETCore, AspNetCore, WindowsDesktop) |
 | `global.json` | SDK `10.0.401`, `rollForward: latestPatch`, `allowPrerelease: false` |
 | `Directory.Build.props` (kök) | `net10.0`, `LangVersion 14.0`, `Nullable enable`, `ImplicitUsings enable`, `TreatWarningsAsErrors true`, `AnalysisLevel latest`, `EnforceCodeStyleInBuild true`. `AnalysisMode` varsayılan; `Recommended`/`All` kod artınca ayrı adımda değerlendirilecek |
@@ -70,13 +76,16 @@ planlanacak.** Her adım kendi `DEVAM`'ını ister.
 | Debug ve Release | Architecture testleri Debug ve Release'te aynı şekilde çalışır (her ikisinde 6/6). ArchUnitNET açık hatası #498 yalnızca `NotDependOnAny` değerlendirmesini etkiler: optimize edilmiş derlemede `async` metot gövdesindeki bağımlılıklar mimariden kayboluyor. Bu yüzden `NotDependOnAny` kullanılmaz. Senkron gövde bağımlılığı ve `NotBeAssignableTo` Debug/Release'te aynı sonucu verir (scratchpad deneyiyle doğrulandı). `async` gövdedeki kullanım assembly metadata referansı ve csproj `ProjectReference` ile yakalanır. Kasıtlı ihlal denemesinde (scratchpad kopyası) iki yapılandırmada da aynı 2 test kırmızı oldu. Koşullu, atlanan veya yapılandırmaya özel test yok; CI'ın Debug'a zorlanması gerekmez |
 | `.gitignore` | .NET şablonu + proje kalıpları (secret, sertifika/anahtar dahil `*.snk`, frontend, test, Docker volume, model, Claude Code yerel dosyaları). `.env.example`, `appsettings.json` ve kök `CLAUDE.md` izlenir. `.vscode/` yalnızca `settings`, `extensions`, `launch`, `tasks` JSON dosyaları izlenir |
 | `.gitattributes` | `* text=auto`; `.sh`, `.ps1`, `Dockerfile*`, `.yml`, `.yaml` için `eol=lf`; `.bat`, `.cmd` için `eol=crlf`; binary listesi. `.sln` için CRLF kuralı yok (`.slnx` kullanılacak) |
+| Ürün mimarisi (ADR 0001–0005, `Accepted`) | Modular monolith + iki background worker (0001); Aspire yalnız yerel orchestration/service discovery/observability, Docker Compose taşınabilir altyapı ve container çalıştırma, tekrar yok (0002); React + TypeScript ve SSE streaming, WebSocket/SignalR seçilmedi (0003); RAG (chunking, embeddings/vector search, reranking, evaluation) ve RabbitMQ ile arka plan indeksleme (0004); Azure Container Apps, GitHub Actions, SonarQube Cloud Free (0005). Seçilmeyenler her ADR'nin "Not decided here" bölümünde |
+| SonarQube | SonarQube Cloud Free. Self-hosted Community Build ve üçüncü taraf branch plugin'i kullanılmaz. Özel repo sınırı (kullanıcının belirttiği ~50 bin LOC) veya plan yetersizliğinde ADR yeniden değerlendirilir; plan koşulları 0.8'de resmî kaynaktan doğrulanır |
+| Roadmap sırası | M0 kalan adımlar → M1 Identity/Tenancy → M2 React shell → AI/ingestion/retrieval. Azure deployment ayrı milestone (M20), kontrollü agent workflow M9–M10 |
 
 ## Ortam durumu (0.2c sonrası, 2026-09-29)
 | Araç | Sürüm | Sınıf |
 |---|---|---|
 | .NET SDK | 10.0.401 (yanında 3.1.426, 5.0.408, 9.0.318). Bu repoda `global.json` ile 10.0.401'e sabit | Hazır |
 | Aspire workload | Eski VS workload 8.2.2 | Güncellenmesi gerekiyor, şimdilik engel değil (0.6'da doğrulanacak) |
-| Node | v20.19.6 | Güncellenmesi gerekiyor, Foundation için engel değil (M2 öncesi Node 24 LTS) |
+| Node | v20.19.6 | Demo için yeterli |
 | npm | 10.8.2 | Hazır, Node ile birlikte güncellenecek |
 | Git | 2.45.1.windows.1 | Hazır (repository 0.2a'da başlatıldı, `main`, `origin` = GitHub Private repo, ilk commit push edildi) |
 | Docker CLI | 29.8.0 | Hazır (daemon durumu doğrulanmadı, 0.5 öncesi `docker info` ile bakılacak) |
@@ -92,7 +101,8 @@ planlanacak.** Her adım kendi `DEVAM`'ını ister.
 - [x] 0.2e İlk commit temizliği (trailer kaldırıldı, tek `--amend`)
 - [x] 0.2f GitHub remote ve ilk push
 - [x] 0.3 Architecture test (modül sınırları): Debug/Release 6/6 test başarılı, `a2306e8` ile commit ve push edildi
-- [x] 0.3b Doküman senkronu ve `/opsmind-step` skill hazırlığı (commit onayı bekliyor)
+- [x] 0.3b Doküman senkronu ve `/opsmind-step` skill hazırlığı (commit ve push edildi)
+- [x] 0.3c Ürün mimarisi ve yol haritası: ADR 0001–0005 ve roadmap
 - [ ] 0.4 API host, Serilog, health endpoint'leri
 - [ ] 0.5 Docker Compose (önce ADR): PostgreSQL/pgvector, Redis, RabbitMQ, MinIO, Seq
 - [ ] 0.6 Aspire AppHost ve OpenTelemetry (önce ADR)
@@ -101,31 +111,25 @@ planlanacak.** Her adım kendi `DEVAM`'ını ister.
 - [ ] 0.9 M0 kabul doğrulaması
 
 ## Açık konular
-- Docker daemon'ının çalışıp çalışmadığı doğrulanmadı.
-- **Ürün yönü (kullanıcı kararı, henüz uygulanmadı):** Frontend React + TypeScript; yerel orchestration
-  ve observability .NET Aspire; container ve taşınabilir deployment Docker/Docker Compose; AI yanıtları
-  SSE streaming; RAG (chunking, vector search, reranking, evaluation); arka plan indeksleme RabbitMQ worker;
-  dağıtım hedefi Azure; CI/CD ve kalite GitHub Actions + SonarQube; kontrollü agent workflow. Bu kararlar
-  0.3 sonrasında ayrı bir ürün mimarisi / yol haritası adımında ele alınacak. Aspire, Docker, React,
-  RabbitMQ, Azure veya uygulama kodu o adımdan önce eklenmez. (SonarQube yeni bir hizmettir: ücret ve
-  dağıtım modeli o adımda sorulacak.)
+- Docker daemon'ı kapalı. İmaj deposu C ve D diskinde (2026-12-28 kontrolü), disk politikasına uymuyor.
+- **Ürün yönü** ADR 0001–0005 ve `roadmap.md` olarak kaydedildi (0.3c). Henüz uygulanmış bir şey yok:
+  Aspire, Docker, React, RabbitMQ, Azure ve SonarQube ilgili adım/milestone başlayınca eklenir.
+  Seçilmeyen ayrıntılar (AI sağlayıcısı, algoritmalar, Azure yönetilen servis ürünleri, bölge, IaC,
+  modüller arası iletişim, web istemcisi araçları, gözlemlenebilirlik backend seti) `roadmap.md`
+  "Açık kararlar" tablosunda, ilgili adımda sorulmak üzere listelenmiştir.
 - NuGet Audit politikası fail-closed: ağ yokken paket içeren restore `NU1900` ile başarısız olabilir.
   Çevrimdışı çalışma gerekirse ayrı karar (kod bastırılmadan) alınacak.
 - 0.3 doğrulaması sırasında kümedeki iki geçişli paketin (`Microsoft.ApplicationInsights` 2.23.0,
   `Microsoft.Bcl.AsyncInterfaces` 6.0.0) deprecated durumu NuGet registration uç noktasından alınamadı
   (404). Güvenlik kaydı yok. 24 paketlik gerçek çözüm kümesinin geri kalanı deprecated değil.
-- MTP telemetrisi (`Microsoft.Testing.Extensions.Telemetry`, `xunit.v3` ile gelir) varsayılan davranışta
-  bırakıldı; opt-out (`TESTINGPLATFORM_TELEMETRY_OPTOUT=1`) kararı kullanıcıya ait, henüz verilmedi.
 - Test komutu sözdizimi: `dotnet test OpsMind.slnx --no-restore` MTP modunda çalıştı (6 test).
 - SDK 10'un ilk çalıştırması (0.2c dry-run sırasında) kullanıcı hesabında bir ASP.NET Core HTTPS
   geliştirme sertifikası oluşturdu ve telemetri bildirimini gösterdi. Sertifika güvenilir kılınmadı
-  (`dotnet dev-certs https --trust` çalıştırılmadı). Telemetri opt-out (`DOTNET_CLI_TELEMETRY_OPTOUT`)
-  kararı kullanıcıya ait, henüz verilmedi.
+  (`dotnet dev-certs https --trust` çalıştırılmadı).
 - Bu repo Visual Studio 2022 ile derlenmez (`global.json` SDK 10'a sabit); kayıtlı IDE kararıyla uyumlu.
 - İlk commit `chore: initialize OpsMind solution foundation` GitHub'a (Private `emnakyz/OpsMind`)
   push edildi. Bu ilk commit'in hash'i yazılmaz (amend ile yeniden yazılmıştı). 0.3 çıktıları
   `a2306e8` ile commit ve push edildi.
-- Sonraki commit'ler öncesi diff gösterilir, mesaj önerilir, onay beklenir (`CLAUDE.md` Git kuralları).
 - Git ortam notu: `core.autocrlf=true` ve `init.defaultBranch=master` Git'in sistem
   `gitconfig` dosyasından geliyor (`C:/Program Files/Git/etc/gitconfig`), kullanıcı dosyasından değil.
   Repo `git init -b main` ile başlatıldı, bu ayarlara dokunulmadı.
