@@ -1,0 +1,3 @@
+{
+  "analysis.invalid-moment": "The query parameter 'at' must be an ISO 8601 timestamp with an offset."
+}

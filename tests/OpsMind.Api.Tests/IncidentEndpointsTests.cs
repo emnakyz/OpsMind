@@ -24,18 +24,24 @@ public sealed class IncidentEndpointsTests
     }
 
     [Theory]
-    [InlineData("replay")]
-    [InlineData("turning-points")]
-    [InlineData("analysis?at=2026-12-31T00:00:00Z")]
-    public async Task Incident_of_another_tenant_looks_exactly_like_a_missing_one(string resource)
+    [InlineData("replay", "tr")]
+    [InlineData("replay", "en")]
+    [InlineData("turning-points", "tr")]
+    [InlineData("turning-points", "en")]
+    [InlineData("analysis?at=2026-12-31T00:00:00Z", "tr")]
+    [InlineData("analysis?at=2026-12-31T00:00:00Z", "en")]
+    public async Task Incident_of_another_tenant_looks_exactly_like_a_missing_one(string resource, string language)
     {
         await using var api = await RunningApi.StartAsync();
+        api.Client.DefaultRequestHeaders.Add("Accept-Language", language);
 
         using var foreign = await api.Client.GetAsync($"/api/v1/incidents/{IncidentOfOtherTenant}/{resource}", Cancellation);
         using var missing = await api.Client.GetAsync($"/api/v1/incidents/INC-0000/{resource}", Cancellation);
 
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         Assert.Equal(await BodyWithoutTraceId(missing), await BodyWithoutTraceId(foreign));
+        Assert.Equal([language], foreign.Content.Headers.ContentLanguage);
+        Assert.Equal([language], missing.Content.Headers.ContentLanguage);
     }
 
     [Theory]

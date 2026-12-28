@@ -56,6 +56,9 @@ public static class ApiHost
         // no-cache still allows 304 answers, but a rebuilt client is picked up at once.
         app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache" });
 
+        // After the static files, which carry both languages and do not vary.
+        app.UseRequestLanguage();
+
         // Live: the process answers. Ready: every registered dependency check passes.
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).DisableRateLimiting();
         app.MapHealthChecks("/health/ready").DisableRateLimiting();

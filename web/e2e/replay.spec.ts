@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// The behavior is tested in English; language.spec.ts covers Turkish, the default, and switching.
+test.use({
+  storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:5090', localStorage: [{ name: 'language', value: 'en' }] }] },
+});
+
 const at = (time: string) => `/?incident=INC-2041&at=2026-11-17T${time}:00Z`;
 const verdict = (page: Page) => page.getByRole('region', { name: 'Analysis' }).getByRole('heading').first();
 const slider = (page: Page) => page.getByRole('slider', { name: 'Moment in the incident' });
@@ -131,7 +136,7 @@ test('playback stops at a failure, and the moment loads again on the next visit'
   await page.route('**/analysis?at=*14%3A38*', (route) => route.fulfill({ status: 503 }));
   await page.getByRole('button', { name: 'Play', exact: true }).click();
 
-  await expect(page.getByRole('alert')).toContainText('status 503');
+  await expect(page.getByRole('alert')).toContainText('The server gave an unexpected answer');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 
   await page.unroute('**/analysis?at=*14%3A38*');

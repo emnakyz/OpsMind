@@ -1,0 +1,3 @@
+{
+  "analysis.invalid-moment": "'at' sorgu parametresi, saat dilimi farkı içeren bir ISO 8601 zaman damgası olmalıdır."
+}

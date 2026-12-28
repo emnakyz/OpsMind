@@ -1,3 +1,5 @@
+using OpsMind.BuildingBlocks;
+
 namespace OpsMind.Modules.Incidents;
 
 internal static class IncidentAnalyzer
@@ -8,12 +10,12 @@ internal static class IncidentAnalyzer
     // Seen in most incidents whatever the cause, so on their own they do not make two incidents similar.
     private static readonly HashSet<string> _genericSignals = ["deployment", "http-5xx", "latency-high", "rollback", "service-recovered"];
 
-    public static IncidentAnalysis Analyze(IncidentRecord record, IEnumerable<IncidentRecord> tenantIncidents, DateTimeOffset asOf)
+    public static IncidentAnalysis Analyze(IncidentRecord record, IEnumerable<IncidentRecord> tenantIncidents, DateTimeOffset asOf, Texts texts)
     {
         // The only time cut: everything below sees this list and never the full timeline.
         var visible = record.Events.Where(timelineEvent => timelineEvent.TimestampUtc <= asOf).ToList();
 
-        var evaluations = HypothesisRules.All.Select(rule => Evaluate(rule, visible)).OfType<Evaluation>().ToList();
+        var evaluations = HypothesisRules.All.Select(rule => Evaluate(rule, visible, texts)).OfType<Evaluation>().ToList();
         var hypotheses = evaluations.Select(evaluation => evaluation.Hypothesis).ToList();
         var causeSupported = hypotheses.Exists(hypothesis => hypothesis.Status == HypothesisStatus.Supported);
 
@@ -23,19 +25,19 @@ internal static class IncidentAnalyzer
             AnalysisMode.RuleBasedDemo,
             causeSupported ? AnalysisOutcome.CauseSupported : AnalysisOutcome.InsufficientEvidence,
             hypotheses,
-            causeSupported ? [] : FindMissingEvidence(hypotheses),
-            FindSimilar(record, visible, tenantIncidents, asOf),
+            causeSupported ? [] : FindMissingEvidence(hypotheses, texts),
+            FindSimilar(record, visible, tenantIncidents, asOf, texts),
             [.. evaluations.SelectMany(evaluation => evaluation.Steps)]);
     }
 
-    public static IReadOnlyList<TurningPoint> FindTurningPoints(IncidentRecord record)
+    public static IReadOnlyList<TurningPoint> FindTurningPoints(IncidentRecord record, Texts texts)
     {
         var turningPoints = new List<TurningPoint>();
         var known = new Dictionary<string, HypothesisStatus>();
 
         foreach (var moment in record.Events.GroupBy(timelineEvent => timelineEvent.TimestampUtc))
         {
-            foreach (var hypothesis in Analyze(record, [], moment.Key).Hypotheses)
+            foreach (var hypothesis in Analyze(record, [], moment.Key, texts).Hypotheses)
             {
                 if (known.TryGetValue(hypothesis.Id, out var previous) && previous == hypothesis.Status)
                 {
@@ -56,9 +58,9 @@ internal static class IncidentAnalyzer
         return turningPoints;
     }
 
-    private static Evaluation? Evaluate(HypothesisRule rule, IReadOnlyList<TimelineEvent> visible)
+    private static Evaluation? Evaluate(HypothesisRule rule, IReadOnlyList<TimelineEvent> visible, Texts texts)
     {
-        var trigger = visible.FirstOrDefault(timelineEvent => timelineEvent.Signals.Contains(rule.Trigger.Signal));
+        var trigger = visible.FirstOrDefault(timelineEvent => timelineEvent.Signals.Contains(rule.Trigger));
 
         if (trigger is null)
         {
@@ -67,7 +69,7 @@ internal static class IncidentAnalyzer
 
         // A change made after the first symptom cannot have caused it, so it is no evidence for this hypothesis.
         // The first symptom can be any required evidence, not only the trigger.
-        var symptoms = rule.Requirements.Select(requirement => requirement.Signal).Where(signal => signal != rule.CauseSignal).ToList();
+        var symptoms = rule.Requirements.Where(signal => signal != rule.CauseSignal).ToList();
         var firstSymptomAt = visible.First(timelineEvent => timelineEvent.Signals.Any(symptoms.Contains)).TimestampUtc;
         var relevant = visible
             .Where(timelineEvent => rule.CauseSignal is null
@@ -76,8 +78,8 @@ internal static class IncidentAnalyzer
             .ToList();
         var signals = relevant.SelectMany(timelineEvent => timelineEvent.Signals).ToHashSet();
 
-        var missing = rule.Requirements.Where(requirement => !signals.Contains(requirement.Signal)).Select(requirement => requirement.Description).ToList();
-        var metAt = missing.Count > 0 ? DateTimeOffset.MaxValue : rule.Requirements.Max(requirement => FirstSeen(relevant, requirement.Signal));
+        var missing = rule.Requirements.Where(signal => !signals.Contains(signal)).Select(signal => texts[IncidentTexts.Requirement(rule.Id, signal)]).ToList();
+        var metAt = missing.Count > 0 ? DateTimeOffset.MaxValue : rule.Requirements.Max(signal => FirstSeen(relevant, signal));
         var contradicting = EvidenceFor(
             relevant.Where(timelineEvent => timelineEvent.Signals.Any(rule.Contradicts.Contains)
                 || (timelineEvent.TimestampUtc >= trigger.TimestampUtc && timelineEvent.TimestampUtc <= metAt)),
@@ -88,9 +90,9 @@ internal static class IncidentAnalyzer
 
         var hypothesis = new Hypothesis(
             rule.Id,
-            rule.Title,
+            texts[IncidentTexts.HypothesisTitle(rule.Id)],
             status,
-            EvidenceFor(relevant, [.. rule.Requirements.Select(requirement => requirement.Signal), .. rule.AlsoSupports]),
+            EvidenceFor(relevant, [.. rule.Requirements, .. rule.AlsoSupports]),
             contradicting,
             missing);
 
@@ -98,7 +100,7 @@ internal static class IncidentAnalyzer
         var steps = rule.Steps
             .Where(step => status == HypothesisStatus.Supported || (status == HypothesisStatus.Open && !step.ChangesSystem))
             .Where(step => step.BasedOn.All(signals.Contains) && !IsDone(step, relevant))
-            .Select(step => new RecommendedStep(step.Id, rule.Id, step.Description, EvidenceFor(relevant, step.BasedOn), step.ChangesSystem))
+            .Select(step => new RecommendedStep(step.Id, rule.Id, texts[IncidentTexts.Step(step.Id)], EvidenceFor(relevant, step.BasedOn), step.ChangesSystem))
             .ToList();
 
         return new Evaluation(hypothesis, steps);
@@ -114,7 +116,7 @@ internal static class IncidentAnalyzer
     private static DateTimeOffset FirstSeen(List<TimelineEvent> events, string signal) =>
         events.First(timelineEvent => timelineEvent.Signals.Contains(signal)).TimestampUtc;
 
-    private static List<string> FindMissingEvidence(List<Hypothesis> hypotheses)
+    private static List<string> FindMissingEvidence(List<Hypothesis> hypotheses, Texts texts)
     {
         var open = hypotheses.Where(hypothesis => hypothesis.Status == HypothesisStatus.Open).ToList();
 
@@ -125,10 +127,10 @@ internal static class IncidentAnalyzer
 
         return
         [
-            "Evidence that points to a cause this rule set knows",
+            texts[IncidentTexts.NoKnownCause],
             .. HypothesisRules.All
                 .Where(rule => !hypotheses.Exists(hypothesis => hypothesis.Id == rule.Id))
-                .Select(rule => rule.Trigger.Description),
+                .Select(rule => texts[IncidentTexts.Requirement(rule.Id, rule.Trigger)]),
         ];
     }
 
@@ -136,7 +138,8 @@ internal static class IncidentAnalyzer
         IncidentRecord record,
         IReadOnlyList<TimelineEvent> visible,
         IEnumerable<IncidentRecord> tenantIncidents,
-        DateTimeOffset asOf)
+        DateTimeOffset asOf,
+        Texts texts)
     {
         var signals = visible.SelectMany(timelineEvent => timelineEvent.Signals).Distinct().ToList();
 
@@ -150,7 +153,7 @@ internal static class IncidentAnalyzer
                 past.RecordedCause,
                 [
                     .. signals
-                        .Select(signal => new SharedSignal(signal, EvidenceFor(visible, [signal]), EvidenceFor(past.Events, [signal])))
+                        .Select(signal => new SharedSignal(signal, texts[IncidentTexts.Signal(signal)], EvidenceFor(visible, [signal]), EvidenceFor(past.Events, [signal])))
                         .Where(shared => shared.PastEvidenceIds.Count > 0),
                 ]))
             .Where(similar => similar.SharedSignals.Count >= MinimumSharedSignals

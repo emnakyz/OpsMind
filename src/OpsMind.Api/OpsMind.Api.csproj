@@ -10,4 +10,10 @@
     <ProjectReference Include="..\OpsMind.BuildingBlocks\OpsMind.BuildingBlocks.csproj" />
   </ItemGroup>
 
+  <!-- Embedded only; the Web SDK would also publish these files as loose content. -->
+  <ItemGroup>
+    <Content Remove="Texts\*.json" />
+    <EmbeddedResource Include="Texts\*.json" LogicalName="Texts/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

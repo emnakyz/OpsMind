@@ -48,9 +48,10 @@ public sealed record SimilarIncident(
     string RecordedCause,
     IReadOnlyList<SharedSignal> SharedSignals);
 
+/// <param name="Label">Readable name of the signal in the requested language.</param>
 /// <param name="EvidenceIds">Evidence in the analyzed incident.</param>
 /// <param name="PastEvidenceIds">Evidence in the similar past incident.</param>
-public sealed record SharedSignal(string Signal, IReadOnlyList<string> EvidenceIds, IReadOnlyList<string> PastEvidenceIds);
+public sealed record SharedSignal(string Signal, string Label, IReadOnlyList<string> EvidenceIds, IReadOnlyList<string> PastEvidenceIds);
 
 public sealed record RecommendedStep(
     string Id,

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Hypothesis, TimelineEvent } from './api';
 import { clock, shortId } from './format';
+import { useLanguage } from './i18n';
 
 interface Props {
   events: TimelineEvent[];
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function EvidenceList({ events, complete, hypotheses, highlighted }: Props) {
+  const { t } = useLanguage();
   const target = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
@@ -20,16 +22,16 @@ export function EvidenceList({ events, complete, hypotheses, highlighted }: Prop
   }, [highlighted]);
 
   return (
-    <section className="evidence" aria-label="Evidence">
-      <h2>Known so far</h2>
-      <p className="because">Newest first.{!complete && ' What happens later stays hidden.'}</p>
+    <section className="evidence" aria-label={t.evidence}>
+      <h2>{t.knownSoFar}</h2>
+      <p className="because">{t.newestFirst}{!complete && ` ${t.futureHidden}`}</p>
       <ol>
         {events.toReversed().map((event) => {
           const id = event.evidenceId;
           const cited = id === highlighted?.evidenceId;
           const roles = hypotheses.flatMap(({ title, supportingEvidenceIds, contradictingEvidenceIds }) => [
-            ...(supportingEvidenceIds.includes(id) ? [`For: ${title}`] : []),
-            ...(contradictingEvidenceIds.includes(id) ? [`Against: ${title}`] : []),
+            ...(supportingEvidenceIds.includes(id) ? [t.supports(title)] : []),
+            ...(contradictingEvidenceIds.includes(id) ? [t.contradicts(title)] : []),
           ]);
           return (
             <li key={id} ref={cited ? target : undefined} tabIndex={-1} className={cited ? 'cited' : undefined}>
@@ -37,7 +39,7 @@ export function EvidenceList({ events, complete, hypotheses, highlighted }: Prop
                 <time dateTime={event.timestampUtc}>{clock(event.timestampUtc)}</time>
                 <span>{shortId(id)}</span>
                 <span>{event.source}</span>
-                {event.severity !== 'Info' && <span className={`severity ${event.severity}`}>{event.severity}</span>}
+                {event.severity !== 'Info' && <span className={`severity ${event.severity}`}>{t.severity[event.severity]}</span>}
               </p>
               <p className="message">{event.message}</p>
               {roles.map((role) => <p key={role} className="because">{role}</p>)}

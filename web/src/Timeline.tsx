@@ -1,12 +1,13 @@
 import type { EventKind, TimelineEvent, TurningPoint } from './api';
 import { clock } from './format';
+import { useLanguage, type Messages } from './i18n';
 
-const LANES: { label: string; kinds: EventKind[] }[] = [
-  { label: 'Changes', kinds: ['Deployment'] },
-  { label: 'Alerts', kinds: ['Alert'] },
-  { label: 'Metrics', kinds: ['Metric'] },
-  { label: 'Logs', kinds: ['Log'] },
-  { label: 'People', kinds: ['HumanAction', 'Resolution'] },
+const LANES: { name: keyof Messages['lanes']; kinds: EventKind[] }[] = [
+  { name: 'changes', kinds: ['Deployment'] },
+  { name: 'alerts', kinds: ['Alert'] },
+  { name: 'metrics', kinds: ['Metric'] },
+  { name: 'logs', kinds: ['Log'] },
+  { name: 'people', kinds: ['HumanAction', 'Resolution'] },
 ];
 const MINUTE = 60_000;
 
@@ -22,6 +23,7 @@ interface Props {
 // The drawing is decoration for a native range input that lies on top of it, which brings keyboard, touch and
 // screen reader support. The evidence list holds the same events as text.
 export function Timeline({ events, turningPoints, start, end, now, onMove }: Props) {
+  const { t } = useLanguage();
   const left = (at: number) => ({ left: `${((at - start) / (end - start)) * 100}%` });
   const state = (timestamp: string) => (Date.parse(timestamp) <= now ? 'known' : 'unknown');
   const known = events.filter((event) => state(event.timestampUtc) === 'known').length;
@@ -32,13 +34,13 @@ export function Timeline({ events, turningPoints, start, end, now, onMove }: Pro
   return (
     <div className="timeline">
       <div className="lane-labels" aria-hidden="true">
-        {LANES.map(({ label }) => <span key={label}>{label}</span>)}
+        {LANES.map(({ name }) => <span key={name}>{t.lanes[name]}</span>)}
       </div>
       <div className="plot">
         <input
           type="range"
-          aria-label="Moment in the incident"
-          aria-valuetext={`${clock(now)} UTC, ${known} ${known === 1 ? 'event' : 'events'} known`}
+          aria-label={t.moment}
+          aria-valuetext={t.momentValue(clock(now), known)}
           min={start}
           max={end}
           step={MINUTE}
@@ -47,8 +49,8 @@ export function Timeline({ events, turningPoints, start, end, now, onMove }: Pro
         />
         <div aria-hidden="true">
           <div className="elapsed" style={{ width: left(now).left }} />
-          {LANES.map(({ label, kinds }) => (
-            <div className="lane" key={label}>
+          {LANES.map(({ name, kinds }) => (
+            <div className="lane" key={name}>
               {events.filter((event) => kinds.includes(event.kind)).map((event) => (
                 <i key={event.evidenceId} className={`dot ${state(event.timestampUtc)} ${event.severity}`} style={left(Date.parse(event.timestampUtc))} />
               ))}

@@ -1,3 +1,5 @@
+using OpsMind.BuildingBlocks;
+
 namespace OpsMind.Modules.Incidents.Tests;
 
 // Orderings that the demo data does not contain. Event times are minutes after the start of the incident.
@@ -7,6 +9,7 @@ public sealed class IncidentAnalyzerTests
     private const string PaymentGateway = "payment-gateway-degraded";
 
     private static readonly DateTimeOffset _start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly Texts _texts = IncidentTexts.Load(DemoIncidentQueries.LoadIncidents())[Language.Default];
 
     [Theory]
     [InlineData(5)]
@@ -97,7 +100,7 @@ public sealed class IncidentAnalyzerTests
     [Fact]
     public void Turning_point_cites_only_the_evidence_that_belongs_to_the_hypothesis()
     {
-        var turningPoint = Assert.Single(IncidentAnalyzer.FindTurningPoints(Record("INC-1", (0, "traffic-normal"), (0, "payment-timeout"))));
+        var turningPoint = Assert.Single(IncidentAnalyzer.FindTurningPoints(Record("INC-1", (0, "traffic-normal"), (0, "payment-timeout")), _texts));
 
         Assert.Equal(["INC-1-E1"], turningPoint.EvidenceIds);
     }
@@ -108,8 +111,8 @@ public sealed class IncidentAnalyzerTests
         var past = Record("INC-0", (-10, "payment-timeout"), (-9, "latency-high"), (20, "payment-gateway-degraded"));
         var current = Record("INC-1", (0, "payment-timeout"), (1, "latency-high"));
 
-        Assert.Empty(IncidentAnalyzer.Analyze(current, [past, current], _start.AddMinutes(19)).SimilarIncidents);
-        Assert.Single(IncidentAnalyzer.Analyze(current, [past, current], _start.AddMinutes(20)).SimilarIncidents);
+        Assert.Empty(IncidentAnalyzer.Analyze(current, [past, current], _start.AddMinutes(19), _texts).SimilarIncidents);
+        Assert.Single(IncidentAnalyzer.Analyze(current, [past, current], _start.AddMinutes(20), _texts).SimilarIncidents);
     }
 
     [Fact]
@@ -118,14 +121,14 @@ public sealed class IncidentAnalyzerTests
         var past = Record("INC-0", (-10, "deployment"), (-9, "latency-high"), (-8, "http-5xx"));
         var current = Record("INC-1", (0, "deployment"), (1, "latency-high"), (2, "http-5xx"));
 
-        Assert.Empty(IncidentAnalyzer.Analyze(current, [past, current], _start.AddMinutes(5)).SimilarIncidents);
+        Assert.Empty(IncidentAnalyzer.Analyze(current, [past, current], _start.AddMinutes(5), _texts).SimilarIncidents);
     }
 
     private static HypothesisStatus Status(IncidentAnalysis analysis, string hypothesisId) =>
         Assert.Single(analysis.Hypotheses, hypothesis => hypothesis.Id == hypothesisId).Status;
 
     private static IncidentAnalysis Analyze(params (int Minute, string Signal)[] events) =>
-        IncidentAnalyzer.Analyze(Record("INC-1", events), [], _start.AddHours(1));
+        IncidentAnalyzer.Analyze(Record("INC-1", events), [], _start.AddHours(1), _texts);
 
     private static IncidentRecord Record(string id, params (int Minute, string Signal)[] events)
     {

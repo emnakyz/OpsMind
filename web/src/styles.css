@@ -47,7 +47,9 @@ button[aria-disabled="true"] { opacity: .5; cursor: default; }
 .picker span { color: var(--stage-muted); font-size: 14px; }
 .picker select { flex: 0 1 520px; min-width: 0; text-overflow: ellipsis; }
 .picker option { background: var(--stage); color: var(--stage-text); }
-.quiet { margin-left: auto; white-space: nowrap; }
+.preferences { display: flex; gap: 10px; margin-left: auto; }
+.preferences option { background: var(--stage); color: var(--stage-text); }
+.quiet { white-space: nowrap; }
 
 /* Timeline stage */
 .stage { background: var(--stage); color: var(--stage-text); padding-block: clamp(20px, 3vw, 36px) 28px; --line: #3a665d; }
@@ -123,7 +125,9 @@ footer p { max-width: 1240px; margin-inline: auto; padding: 20px clamp(16px, 4vw
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
-  .top { flex-wrap: wrap; }
+  .top { flex-wrap: wrap; column-gap: 12px; }
+  .preferences { gap: 6px; }
+  .preferences > * { padding-inline: 10px; }
   .picker { order: 1; flex-basis: 100%; }
   .picker select { flex: 1; }
   .timeline { gap: 14px; }

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { loadAnalysis, type Replay, type TurningPoint } from './api';
 import { AnalysisPanel, verdictOf } from './AnalysisPanel';
 import { EvidenceList } from './EvidenceList';
-import { clock, date, statusText } from './format';
+import { clock } from './format';
+import { useLanguage } from './i18n';
 import { Notice } from './Notice';
 import { Timeline } from './Timeline';
 import { useLoad } from './useLoad';
@@ -11,6 +12,7 @@ const PLAY_INTERVAL_MS = 1100;
 const MINUTE = 60_000;
 
 export function ReplayScreen({ incident, events, turningPoints }: Replay & { turningPoints: TurningPoint[] }) {
+  const { t, date } = useLanguage();
   const start = Date.parse(events[0]!.timestampUtc);
   const end = Date.parse(events.at(-1)!.timestampUtc);
   const [now, setNow] = useState(() => initialMoment(start, end, turningPoints));
@@ -27,7 +29,7 @@ export function ReplayScreen({ incident, events, turningPoints }: Replay & { tur
   const latest = known.at(-1)!.timestampUtc;
   const { result: analysis, retry, aheadSettled } = useLoad(
     latest,
-    (at, signal) => loadAnalysis(incident.id, at, signal),
+    (at, language, signal) => loadAnalysis(incident.id, at, language, signal),
     playing && nextEvent ? nextEvent.timestampUtc : null,
   );
 
@@ -71,31 +73,31 @@ export function ReplayScreen({ incident, events, turningPoints }: Replay & { tur
 
   return (
     <>
-      <section className="stage" aria-label="Incident timeline">
+      <section className="stage" aria-label={t.timeline}>
         <div className="wrap">
           <h1>{incident.title}</h1>
           <p className="facts">
             {incident.id}, {incident.service}, {date(incident.startedAtUtc)}.{' '}
-            {resolved ? 'Resolved' : `Ongoing for ${Math.round((now - start) / MINUTE)} min`}.
+            {resolved ? t.resolved : t.ongoing(Math.round((now - start) / MINUTE))}
           </p>
           <div className="moment">
-            <p>What could you know at <strong><time dateTime={new Date(now).toISOString()}>{clock(now)}</time> UTC</strong>?</p>
+            <p>{t.question[0]}<strong><time dateTime={new Date(now).toISOString()}>{clock(now)}</time> UTC</strong>{t.question[1]}</p>
             <div className="controls">
-              <button type="button" className="primary" onClick={togglePlay}>{playing ? 'Pause' : nextEvent ? 'Play' : 'Replay'}</button>
+              <button type="button" className="primary" onClick={togglePlay}>{playing ? t.pause : nextEvent ? t.play : t.replay}</button>
               {/* With no turning point left this goes to the end. Disabling it earlier would tell that the conclusion is final. */}
               <button type="button" aria-disabled={now >= end} onClick={() => moveTo(nextTurn ? Date.parse(nextTurn.timestampUtc) : end)}>
-                Skip to next turning point
+                {t.nextTurningPoint}
               </button>
             </div>
           </div>
           <Timeline events={events} turningPoints={turningPoints} start={start} end={end} now={now} onMove={moveTo} />
           {passed.length > 0 && (
-            <ol className="turns" aria-label="Turning points so far">
+            <ol className="turns" aria-label={t.turningPoints}>
               {passed.map((point) => (
                 <li key={`${point.hypothesisId} ${point.timestampUtc}`}>
                   <button type="button" onClick={() => moveTo(Date.parse(point.timestampUtc))}>
                     <time dateTime={point.timestampUtc}>{clock(point.timestampUtc)}</time>
-                    <span className={`status ${point.status}`}>{statusText[point.status]}</span>
+                    <span className={`status ${point.status}`}>{t.status[point.status]}</span>
                     <span className="what">{point.hypothesisTitle}</span>
                   </button>
                 </li>
@@ -104,12 +106,12 @@ export function ReplayScreen({ incident, events, turningPoints }: Replay & { tur
           )}
         </div>
       </section>
-      <p className="visually-hidden" role="status">{analysis.state === 'ready' ? `Conclusion: ${verdictOf(analysis.value)}` : ''}</p>
+      <p className="visually-hidden" role="status">{analysis.state === 'ready' ? t.conclusion(verdictOf(analysis.value) ?? t.noCause) : ''}</p>
       <div className="wrap columns">
         <div ref={panel} tabIndex={-1}>
           {analysis.state === 'ready' ? <AnalysisPanel analysis={analysis.value} onCite={(evidenceId) => setHighlighted({ evidenceId })} />
-            : analysis.state === 'failed' ? <Notice title="The analysis could not be loaded" detail={analysis.message} onRetry={retryAnalysis} />
-              : <Notice title="Weighing the evidence" busy />}
+            : analysis.state === 'failed' ? <Notice title={t.analysisFailed} detail={t.failure[analysis.failure]} onRetry={retryAnalysis} />
+              : <Notice title={t.loadingAnalysis} busy />}
         </div>
         <EvidenceList
           events={known}

@@ -53,7 +53,7 @@ export interface Analysis {
     incidentId: string;
     title: string;
     recordedCause: string;
-    sharedSignals: { signal: string }[];
+    sharedSignals: { signal: string; label: string }[];
   }[];
   recommendedSteps: {
     id: string;
@@ -63,28 +63,42 @@ export interface Analysis {
   }[];
 }
 
-async function get<T>(path: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/v1/incidents${path}`, { signal });
+export type Failure = 'offline' | 'unreachable' | 'notFound' | 'tooMany' | 'unexpected';
+
+export class RequestError extends Error {
+  readonly failure: Failure;
+
+  constructor(failure: Failure) {
+    super(failure);
+    this.failure = failure;
+  }
+}
+
+// The public website has no server; scripts/export-demo.mjs saves the answers of the API as files.
+const EXPORTED = import.meta.env.MODE === 'site';
+
+const urlOf = (path: string, language: string) => (EXPORTED
+  ? `${import.meta.env.BASE_URL}demo-data/${language}${path || '/index'}.json`
+  : `/api/v1/incidents${path}`);
+
+async function get<T>(path: string, language: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(urlOf(path, language), { signal, headers: { 'Accept-Language': language } });
   if (!response.ok) {
-    throw new Error(
-      response.status === 404 ? 'This incident does not exist.'
-        : response.status === 429 ? 'Too many requests. Wait a minute and try again.'
-          : `The server answered with status ${response.status}.`,
-    );
+    throw new RequestError(response.status === 404 ? 'notFound' : response.status === 429 ? 'tooMany' : 'unexpected');
   }
   return response.json() as Promise<T>;
 }
 
-export const listIncidents = (signal: AbortSignal) => get<IncidentSummary[]>('', signal);
+export const listIncidents = (language: string, signal: AbortSignal) => get<IncidentSummary[]>('', language, signal);
 
-export async function loadIncident(id: string, signal: AbortSignal) {
+export async function loadIncident(id: string, language: string, signal: AbortSignal) {
   const path = `/${encodeURIComponent(id)}`;
   const [replay, turningPoints] = await Promise.all([
-    get<Replay>(`${path}/replay`, signal),
-    get<TurningPoint[]>(`${path}/turning-points`, signal),
+    get<Replay>(`${path}/replay`, language, signal),
+    get<TurningPoint[]>(`${path}/turning-points`, language, signal),
   ]);
   return { ...replay, turningPoints };
 }
 
-export const loadAnalysis = (id: string, at: string, signal: AbortSignal) =>
-  get<Analysis>(`/${encodeURIComponent(id)}/analysis?at=${encodeURIComponent(at)}`, signal);
+export const loadAnalysis = (id: string, at: string, language: string, signal: AbortSignal) =>
+  get<Analysis>(`/${encodeURIComponent(id)}/analysis${EXPORTED ? `/${Date.parse(at)}` : `?at=${encodeURIComponent(at)}`}`, language, signal);

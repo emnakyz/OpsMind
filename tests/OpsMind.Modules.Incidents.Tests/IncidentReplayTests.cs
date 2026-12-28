@@ -11,6 +11,7 @@ public sealed class IncidentReplayTests
     private const string Leak = "connection-leak-after-deployment";
     private const string PaymentGateway = "payment-gateway-degraded";
 
+    private static readonly Language _language = Language.English;
     private static readonly TenantId _tenant = new(Guid.Parse("6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10"));
     private static readonly TenantId _otherTenant = new(Guid.Parse("b2d94c1e-3a68-4f57-8e21-90c7d5a3f682"));
 
@@ -33,7 +34,7 @@ public sealed class IncidentReplayTests
     [Fact]
     public void Incidents_are_listed_newest_first_and_evidence_ids_are_unique()
     {
-        var incidents = _queries.ListIncidents(_tenant);
+        var incidents = _queries.ListIncidents(_tenant, _language);
         var evidenceIds = incidents.SelectMany(incident => Replay(incident.Id).Events).Select(e => e.EvidenceId).ToList();
 
         Assert.Equal(6, incidents.Count);
@@ -45,7 +46,7 @@ public sealed class IncidentReplayTests
     [Fact]
     public void Turning_points_mark_when_each_hypothesis_changed_and_why()
     {
-        var turningPoints = _queries.GetTurningPoints(_tenant, MainIncident)!;
+        var turningPoints = _queries.GetTurningPoints(_tenant, MainIncident, _language)!;
 
         Assert.Equal(
             [
@@ -55,18 +56,18 @@ public sealed class IncidentReplayTests
                 ("14:21", Leak, HypothesisStatus.Supported, "INC-2041-E14"),
             ],
             turningPoints.Select(point => (point.TimestampUtc.ToString("HH:mm", CultureInfo.InvariantCulture), point.HypothesisId, point.Status, point.EvidenceIds.Single())));
-        Assert.Null(_queries.GetTurningPoints(_otherTenant, MainIncident));
+        Assert.Null(_queries.GetTurningPoints(_otherTenant, MainIncident, _language));
     }
 
     // Checked for every incident at every event timestamp and one tick before it, where an off-by-one would leak the next event.
     [Fact]
     public void Analysis_cites_only_evidence_that_exists_at_that_time()
     {
-        var recordedAt = _queries.ListIncidents(_tenant)
+        var recordedAt = _queries.ListIncidents(_tenant, _language)
             .SelectMany(incident => Replay(incident.Id).Events)
             .ToDictionary(e => e.EvidenceId, e => e.TimestampUtc);
 
-        foreach (var incident in _queries.ListIncidents(_tenant))
+        foreach (var incident in _queries.ListIncidents(_tenant, _language))
         {
             var ownEvidence = Replay(incident.Id).Events.Select(e => e.EvidenceId).ToHashSet();
 
@@ -111,7 +112,7 @@ public sealed class IncidentReplayTests
     [Fact]
     public void Insufficient_evidence_always_lists_missing_evidence_and_a_supported_cause_never_does()
     {
-        foreach (var incident in _queries.ListIncidents(_tenant))
+        foreach (var incident in _queries.ListIncidents(_tenant, _language))
         {
             foreach (var timelineEvent in Replay(incident.Id).Events)
             {
@@ -174,7 +175,7 @@ public sealed class IncidentReplayTests
     public void Similar_incidents_list_the_signals_both_incidents_really_have()
     {
         var similarIncidents = AnalyzeAtEnd(MainIncident).SimilarIncidents;
-        var signalsByEvidence = _queries.ListIncidents(_tenant)
+        var signalsByEvidence = _queries.ListIncidents(_tenant, _language)
             .SelectMany(incident => Replay(incident.Id).Events)
             .ToDictionary(e => e.EvidenceId, e => e.Signals);
 
@@ -207,7 +208,7 @@ public sealed class IncidentReplayTests
         Assert.Equal(["INC-2041-E01", "INC-2041-E14"], rollback.EvidenceIds);
         Assert.False(Assert.Single(supported, step => step.Id == "compare-release-changes").RequiresApproval);
 
-        foreach (var incident in _queries.ListIncidents(_tenant))
+        foreach (var incident in _queries.ListIncidents(_tenant, _language))
         {
             var steps = Replay(incident.Id).Events.SelectMany(e => Analyze(incident.Id, e.TimestampUtc).RecommendedSteps);
 
@@ -228,21 +229,21 @@ public sealed class IncidentReplayTests
     [Fact]
     public void Other_tenants_incident_looks_like_a_missing_one()
     {
-        var foreignIncident = Assert.Single(_queries.ListIncidents(_otherTenant)).Id;
+        var foreignIncident = Assert.Single(_queries.ListIncidents(_otherTenant, _language)).Id;
         var asOf = At("14:40");
 
-        Assert.DoesNotContain(_queries.ListIncidents(_tenant), incident => incident.Id == foreignIncident);
+        Assert.DoesNotContain(_queries.ListIncidents(_tenant, _language), incident => incident.Id == foreignIncident);
 
         foreach (var (tenant, incidentId) in new[] { (_tenant, foreignIncident), (_tenant, "INC-0000"), (_otherTenant, MainIncident), (default, MainIncident) })
         {
-            Assert.Null(_queries.GetReplay(tenant, incidentId));
-            Assert.Null(_queries.GetAnalysis(tenant, incidentId, asOf));
+            Assert.Null(_queries.GetReplay(tenant, incidentId, _language));
+            Assert.Null(_queries.GetAnalysis(tenant, incidentId, asOf, _language));
         }
 
         // It has the same cause and was resolved earlier, so only the tenant filter keeps it out.
         Assert.DoesNotContain(Analyze(MainIncident, asOf).SimilarIncidents, similar => similar.IncidentId == foreignIncident);
-        Assert.Empty(_queries.GetAnalysis(_otherTenant, foreignIncident, asOf)!.SimilarIncidents);
-        Assert.Empty(_queries.ListIncidents(new TenantId(Guid.NewGuid())));
+        Assert.Empty(_queries.GetAnalysis(_otherTenant, foreignIncident, asOf, _language)!.SimilarIncidents);
+        Assert.Empty(_queries.ListIncidents(new TenantId(Guid.NewGuid()), _language));
     }
 
     [Fact]
@@ -274,9 +275,9 @@ public sealed class IncidentReplayTests
         .. analysis.RecommendedSteps.SelectMany(step => step.EvidenceIds),
     ];
 
-    private IncidentReplay Replay(string incidentId) => _queries.GetReplay(_tenant, incidentId)!;
+    private IncidentReplay Replay(string incidentId) => _queries.GetReplay(_tenant, incidentId, _language)!;
 
-    private IncidentAnalysis Analyze(string incidentId, DateTimeOffset asOf) => _queries.GetAnalysis(_tenant, incidentId, asOf)!;
+    private IncidentAnalysis Analyze(string incidentId, DateTimeOffset asOf) => _queries.GetAnalysis(_tenant, incidentId, asOf, _language)!;
 
     private IncidentAnalysis AnalyzeAtEnd(string incidentId) => Analyze(incidentId, Replay(incidentId).Incident.ResolvedAtUtc);
 }

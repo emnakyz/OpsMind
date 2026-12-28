@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\demo-incidents.json" LogicalName="demo-incidents.json" />
+    <EmbeddedResource Include="Texts\*.json" LogicalName="Texts/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
