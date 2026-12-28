@@ -49,27 +49,29 @@ test('changing the language keeps the moment and is remembered', async ({ page }
   await expect(page.getByRole('heading', { name: 'Hipotezler' })).toBeVisible();
 });
 
-test('nothing is left untranslated', async ({ page }) => {
-  // Names of systems and of the languages themselves, identifiers and clock times are the same everywhere.
-  const sameInBoth = /^(OpsMind|Türkçe|English|UTC|[\d:]+ UTC|INC-\d+|[a-z]+(-[a-z0-9]+)+)$/;
-  for (const query of [
-    'incident=INC-2041&at=2026-11-17T14:00:00Z',
-    'incident=INC-2041&at=2026-11-17T14:18:00Z',
-    'incident=INC-2041&at=2026-11-17T14:24:00Z',
-    'incident=INC-2041&at=2026-11-17T14:40:00Z',
-    'incident=INC-1987&at=2030-01-01T00:00:00Z',
-    'incident=INC-0000',
-  ]) {
+// Names of systems and of the languages themselves, identifiers and clock times are the same everywhere.
+const sameInBoth = /^(OpsMind|Türkçe|English|UTC|[\d:]+ UTC|INC-\d+|[a-z]+(-[a-z0-9]+)+)$/;
+
+for (const query of [
+  'incident=INC-2041&at=2026-11-17T14:00:00Z',
+  'incident=INC-2041&at=2026-11-17T14:18:00Z',
+  'incident=INC-2041&at=2026-11-17T14:24:00Z',
+  'incident=INC-2041&at=2026-11-17T14:40:00Z',
+  'incident=INC-1987&at=2030-01-01T00:00:00Z',
+  'incident=INC-0000',
+]) {
+  test(`nothing is left untranslated at ${query}`, async ({ page }) => {
     const seen: Record<string, string[]> = {};
     for (const language of ['tr', 'en']) {
       await page.goto(`/?${query}`);
       await picker(page).selectOption(language);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expect(page.locator('.verdict, [role="alert"]').first()).toBeVisible();
       seen[language] = await texts(page);
     }
-    expect(seen.en!.filter((text) => seen.tr!.includes(text) && !sameInBoth.test(text)), query).toEqual([]);
-  }
-});
+    expect(seen.en!.filter((text) => seen.tr!.includes(text) && !sameInBoth.test(text))).toEqual([]);
+  });
+}
 
 test('failures are explained in the chosen language', async ({ page, context }) => {
   await page.goto(LEAK_AT);

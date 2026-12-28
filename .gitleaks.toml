@@ -1,0 +1,9 @@
+# All default rules stay active. One narrow exception, found on 2026-12-28 and checked by hand.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Keys of translated texts, such as incident.INC-1987.cause after a sentence that ends in 'API'"
+condition = "AND"
+paths = ['''^src/Modules/[^/]+/Texts/[a-z]{2}\.json$''']
+regexes = ['''^incident\.INC-\d{4}\.(title|cause)$''']

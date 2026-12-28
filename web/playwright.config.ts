@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   workers: 4,
+  // CI runners are several times slower than a developer machine.
+  timeout: 60_000,
   forbidOnly: true,
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:5090', channel: 'msedge', trace: 'retain-on-failure' },

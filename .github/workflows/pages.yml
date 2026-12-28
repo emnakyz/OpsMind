@@ -13,8 +13,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The same checks as on main, including the secret scan, before anything is published.
+  ci:
+    name: CI
+    if: github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build and test the website
+    needs: ci
     # A Pages site is public even when its repository is private, so nothing is built or deployed before the
     # repository itself is public. A missing value also skips the job.
     if: github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'

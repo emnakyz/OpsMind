@@ -93,11 +93,12 @@ jobs:
             --label "org.opencontainers.image.version=$VERSION" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
-      - name: Create the SBOM
+      - name: Scan the image and create its SBOM
         run: |
           curl -sSfL -o "$RUNNER_TEMP/trivy.tar.gz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
           echo "${TRIVY_SHA256}  $RUNNER_TEMP/trivy.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP" trivy
+          "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 opsmind:release
           "$RUNNER_TEMP/trivy" image --format spdx-json --output "$RUNNER_TEMP/sbom.spdx.json" opsmind:release
       - name: Push
         id: push
@@ -105,15 +106,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/opsmind"
-          tags=("$VERSION")
-          # A pre-release never moves the "major.minor" tag.
-          if [[ "$VERSION" != *-* ]]; then tags+=("${VERSION%.*}"); fi
-
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          for tag in "${tags[@]}"; do
-            docker tag opsmind:release "$image:$tag"
-            docker push "$image:$tag"
-          done
+
+          # A published version never changes, not even when its tag is pushed again or the workflow is run again.
+          if docker manifest inspect "$image:$VERSION" > /dev/null 2>&1 || gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Version $VERSION is already published. Release a new version instead."
+            exit 1
+          fi
+
+          docker tag opsmind:release "$image:$VERSION"
+          docker push "$image:$VERSION"
 
           digest="$(docker image inspect --format '{{join .RepoDigests "\n"}}' "$image:$VERSION" | grep -F "$image@" | cut -d@ -f2)"
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
