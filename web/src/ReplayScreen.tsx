@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadAnalysis, type Replay, type TurningPoint } from './api';
 import { AnalysisPanel, verdictOf } from './AnalysisPanel';
+import { Ask } from './Ask';
 import { EvidenceList } from './EvidenceList';
 import { clock } from './format';
 import { useLanguage } from './i18n';
@@ -11,13 +12,19 @@ import { useLoad } from './useLoad';
 const PLAY_INTERVAL_MS = 1100;
 const MINUTE = 60_000;
 
-export function ReplayScreen({ incident, events, turningPoints }: Replay & { turningPoints: TurningPoint[] }) {
+interface Props extends Replay {
+  turningPoints: TurningPoint[];
+  canAsk: boolean;
+}
+
+export function ReplayScreen({ incident, events, turningPoints, canAsk }: Props) {
   const { t, date } = useLanguage();
   const start = Date.parse(events[0]!.timestampUtc);
   const end = Date.parse(events.at(-1)!.timestampUtc);
   const [now, setNow] = useState(() => initialMoment(start, end, turningPoints));
   const [playing, setPlaying] = useState(false);
   const [highlighted, setHighlighted] = useState<{ evidenceId: string } | null>(null);
+  const [question, setQuestion] = useState('');
   const panel = useRef<HTMLDivElement>(null);
 
   const known = events.filter((event) => Date.parse(event.timestampUtc) <= now);
@@ -81,6 +88,7 @@ export function ReplayScreen({ incident, events, turningPoints }: Replay & { tur
     retry();
   }
 
+  const cite = (evidenceId: string) => setHighlighted({ evidenceId });
   const resolved = now >= Date.parse(incident.resolvedAtUtc);
 
   return (
@@ -121,7 +129,11 @@ export function ReplayScreen({ incident, events, turningPoints }: Replay & { tur
       <p className="visually-hidden" role="status">{analysis.state === 'ready' ? t.conclusion(verdictOf(analysis.value) ?? t.noCause) : ''}</p>
       <div className="wrap columns">
         <div ref={panel} tabIndex={-1}>
-          {analysis.state === 'ready' ? <AnalysisPanel analysis={analysis.value} onCite={(evidenceId) => setHighlighted({ evidenceId })} />
+          {analysis.state === 'ready' ? (
+            <AnalysisPanel analysis={analysis.value} onCite={cite}>
+              {canAsk && <Ask key={latest} incidentId={incident.id} at={latest} question={question} onQuestion={setQuestion} onCite={cite} />}
+            </AnalysisPanel>
+          )
             : analysis.state === 'failed' ? <Notice title={t.analysisFailed} detail={t.failure[analysis.failure]} onRetry={retryAnalysis} />
               : <Notice title={t.loadingAnalysis} busy />}
         </div>

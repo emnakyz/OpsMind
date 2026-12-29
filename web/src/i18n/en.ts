@@ -9,7 +9,7 @@ export const en: Messages = {
   lightMode: 'Light mode',
   incident: 'Incident',
   demoNote:
-    'Demo mode: conclusions come from fixed rules, not from a language model. All incidents, systems and logs are synthetic.',
+    'Conclusions come from fixed rules, not from a language model. All incidents, systems and logs are synthetic.',
 
   starting: 'Opening OpsMind',
   startFailed: 'OpsMind could not be opened',
@@ -36,6 +36,8 @@ export const en: Messages = {
     signInRejected: 'The email or password is wrong, or the account cannot be used right now.',
     signedOut: 'Your session has ended. Sign in again.',
     tooMany: 'Too many requests. Wait a minute and try again.',
+    modelUnavailable: 'The language model cannot be reached. The analysis is not affected.',
+    modelBusy: 'The language model is answering other questions. Try again in a moment.',
     unexpected: 'The server gave an unexpected answer. Try again.',
   },
 
@@ -69,6 +71,19 @@ export const en: Messages = {
   recordedCause: 'Recorded cause:',
   inCommon: 'In common:',
   showEvidence: (id) => `Show evidence ${id}`,
+
+  ask: 'Ask about this moment',
+  experimental: 'Experimental',
+  yourQuestion: 'Your question',
+  questionExample: 'For example: Why not the payment gateway?',
+  askButton: 'Ask',
+  summarize: 'Summarize',
+  modelThinking: 'The model is reading the evidence',
+  modelStarting: 'The model is still working. Loading it into memory for the first question can take a few minutes.',
+  notKnown: (time) => `The evidence known at ${time} UTC does not answer this question.`,
+  discarded: 'The model wrote something that is not in the evidence, so its answer is not shown. You can ask in another way.',
+  noEvidenceCited: 'no evidence cited',
+  askNote: 'A language model writes the answer and can be wrong. The rules determine the cause, not the model. Check the evidence.',
 
   evidence: 'Evidence',
   knownSoFar: 'Known so far',

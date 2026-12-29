@@ -8,7 +8,7 @@ export const tr = {
   lightMode: 'Açık tema',
   incident: 'Olay',
   demoNote:
-    'Demo modu: sonuçlar bir dil modelinden değil, sabit kurallardan gelir. Tüm olaylar, sistemler ve loglar sentetiktir.',
+    'Sonuçlar bir dil modelinden değil, sabit kurallardan gelir. Tüm olaylar, sistemler ve loglar sentetiktir.',
 
   starting: 'OpsMind açılıyor',
   startFailed: 'OpsMind açılamadı',
@@ -35,6 +35,8 @@ export const tr = {
     signInRejected: 'E-posta veya parola hatalı ya da hesap şu anda kullanılamıyor.',
     signedOut: 'Oturumunuz sona erdi. Yeniden giriş yapın.',
     tooMany: 'Çok fazla istek gönderildi. Bir dakika bekleyip yeniden deneyin.',
+    modelUnavailable: 'Dil modeline ulaşılamıyor. Analiz bundan etkilenmez.',
+    modelBusy: 'Dil modeli başka soruları yanıtlıyor. Biraz sonra yeniden deneyin.',
     unexpected: 'Sunucu beklenmeyen bir yanıt verdi. Yeniden deneyin.',
   },
 
@@ -69,6 +71,19 @@ export const tr = {
   recordedCause: 'Kaydedilen neden:',
   inCommon: 'Ortak belirtiler:',
   showEvidence: (id: string) => `${id} numaralı kanıtı göster`,
+
+  ask: 'Bu ana dair soru sorun',
+  experimental: 'Deneysel',
+  yourQuestion: 'Sorunuz',
+  questionExample: 'Örneğin: Neden ödeme geçidi değil?',
+  askButton: 'Sor',
+  summarize: 'Özetle',
+  modelThinking: 'Model kanıtları okuyor',
+  modelStarting: 'Model hâlâ çalışıyor. İlk soruda belleğe yüklenmesi birkaç dakika sürebilir.',
+  notKnown: (time: string) => `${time} UTC itibarıyla eldeki kanıtlar bu soruyu yanıtlamıyor.`,
+  discarded: 'Model, kanıtlarda olmayan bir bilgi yazdı. Yanıtı bu yüzden göstermiyoruz. Soruyu farklı sorabilirsiniz.',
+  noEvidenceCited: 'kanıt gösterilmedi',
+  askNote: 'Yanıtı bir dil modeli yazar ve yanılabilir. Nedeni model değil, kurallar belirler. Kanıtları kontrol edin.',
 
   evidence: 'Kanıtlar',
   knownSoFar: 'Şu ana kadar bilinenler',
