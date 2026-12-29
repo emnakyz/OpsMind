@@ -6,7 +6,8 @@ namespace OpsMind.Modules.AiOrchestration;
 public interface IExplainer
 {
     /// <param name="question">Null asks for a summary.</param>
-    /// <exception cref="ModelUnavailableException">The model cannot be reached, is not installed or did not answer in time.</exception>
+    /// <exception cref="ModelUnavailableException">The model cannot be reached, did not answer in time or answered with something else than an answer.</exception>
+    /// <exception cref="ModelBusyException">Too many questions are waiting already.</exception>
     Task<Explanation> ExplainAsync(Brief brief, string? question, Language language, CancellationToken cancellationToken);
 }
 
@@ -48,5 +49,7 @@ public enum ExplanationOutcome
     /// <summary>The model cited evidence or numbers that do not exist, so its answer was discarded.</summary>
     Discarded,
 }
+
+public sealed class ModelBusyException() : Exception("The language model is busy.");
 
 public sealed class ModelUnavailableException(Exception innerException) : Exception("The language model is not available.", innerException);

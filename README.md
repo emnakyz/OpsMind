@@ -19,7 +19,7 @@ so you can see what could have been known at each moment, without hindsight.
 
 ![Incident Replay at 14:22: the timeline up to that moment, the supported cause and the evidence behind it](docs/assets/incident-replay.en.png)
 
-> **Project status:** early development. Incident Replay runs with synthetic data and calls no language model yet.
+> **Project status:** early development. Incident Replay runs with synthetic data. A language model is optional.
 > The demo mode has no sign-in, so do not expose it to a network.
 
 ## Features
@@ -28,13 +28,13 @@ so you can see what could have been known at each moment, without hindsight.
 |---|---|---|
 | Incident Replay screen | Interactive timeline, evidence, hypotheses and next steps for any moment. Keyboard and touch, light and dark | Working (demo data) |
 | Incident Replay API | Timeline, analysis as of any moment, turning points and similar past incidents. Rule-based: it does not call a language model and knows two causes | Working (demo data) |
+| Questions about a moment (experimental) | A language model on your own computer answers from the known evidence. Every answer is checked, and unchecked text is never shown. Off by default | Working (after v0.1.0) |
 | Accounts and tenant isolation | Sign-in with a server-side session, lockout, accounts and tenants created by an operator. Off in the demo | Working (after v0.1.0) |
 | API host | Health endpoints, structured logs, OpenAPI document, rate limit, body size limit, security headers | Working |
 | Module boundaries | Architecture tests that fail when a module depends on another module, or when a new project is left out of the checks | Working |
 | Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
 | Continuous integration | Build and test in Debug and Release, end-to-end tests, NuGet and npm audit, secret scan of the full history | Working |
 | Language support | Interface, API and analysis texts. Turkish by default, English in full | Working |
-| AI provider abstraction | Provider chosen by configuration, streamed answers | Planned (M3) |
 | Knowledge base | Document ingestion, retrieval, answers with citations | Planned (M4 to M6) |
 | Evaluation | Golden dataset, groundedness and citation metrics | Planned (M8) |
 | Model-assisted incident analysis | Triage, diagnostic reasoning, action plans | Planned (M9) |
@@ -54,9 +54,10 @@ flowchart TB
 
     subgraph modules["Modules"]
         incidents["Incidents<br/>(exists, demo data)"]
+        ai["AI Orchestration<br/>(exists, optional)"]
         identity["Identity<br/>(exists)"]
         tenancy["Tenancy<br/>(exists)"]
-        later["Knowledge, Documents, Retrieval,<br/>AI Orchestration, Approvals and others<br/>(planned)"]
+        later["Knowledge, Documents, Retrieval,<br/>Approvals and others<br/>(planned)"]
     end
 
     bb["BuildingBlocks<br/>(exists)"]
@@ -66,10 +67,12 @@ flowchart TB
 
     web --> api
     api --> incidents
+    api --> ai
     api --> identity
     api --> tenancy
     api -.-> later
     workers -.-> modules
+    ai --> bb
     identity --> bb
     tenancy --> bb
     incidents --> bb
@@ -80,7 +83,7 @@ flowchart TB
 
     classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
     classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
-    class bb,identity,tenancy,api,incidents,web,db exists
+    class bb,ai,identity,tenancy,api,incidents,web,db exists
     class later,workers,infra planned
 ```
 
@@ -95,6 +98,7 @@ The reasoning behind these choices is recorded in the [architecture decision rec
 - [0005: Azure deployment target, delivery pipeline and quality analysis](docs/adr/0005-azure-deployment-and-delivery-quality.md)
 - [0006: Turkish by default, English in full](docs/adr/0006-languages.md)
 - [0007: Accounts, sessions and tenant isolation](docs/adr/0007-identity-and-tenancy.md)
+- [0008: A language model explains, the rules decide](docs/adr/0008-explanations-by-a-language-model.md)
 
 ## Try the demo
 
@@ -152,6 +156,25 @@ dotnet run --project src/OpsMind.Api
 
 `create-user` asks for a password of at least 12 characters. The tenant above owns the synthetic demo incidents. How
 sessions and isolation work is described in [ADR 0007](docs/adr/0007-identity-and-tenancy.md).
+
+## Ask a local language model
+
+OpsMind works without a language model. With one, you can ask questions about a moment of an incident. The rules still
+decide the cause; the model only explains, and its answer is checked against the evidence before you see it
+([ADR 0008](docs/adr/0008-explanations-by-a-language-model.md)). Any server with an OpenAI-compatible API works, for
+example [Ollama](https://ollama.com):
+
+```powershell
+ollama pull qwen3.5:4b   # 3.3 GB, needs about 4 GB of free graphics memory
+$env:Ai__Endpoint = "http://127.0.0.1:11434/v1"
+$env:Ai__Model = "qwen3.5:4b"
+dotnet run --project src/OpsMind.Api
+```
+
+An address outside this computer also needs `Ai__AllowRemote=true`, because it receives incident data and may cost
+money. In our small measurement (`eng/ai-eval.mjs`, 20 questions, one incident, 2026-12-29) this model answered 11 of 12
+answerable questions with fitting evidence and refused 7 of 8 questions that the evidence does not answer. The
+instructions were tuned on the same questions, so expect less on others.
 
 ## Build and test
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -12,7 +13,7 @@ internal static partial class AnswerCheck
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true };
 
     /// <param name="evidence">Short evidence ID, as the model sees it, to full ID.</param>
-    /// <param name="given">The text the model was given, including the question.</param>
+    /// <param name="given">The evidence and conclusions the model was given. Not the question: a number in it is a claim of the user.</param>
     /// <returns>Null when the answer must not be shown.</returns>
     public static Explanation? Read(string answer, IReadOnlyDictionary<string, string> evidence, string given)
     {
@@ -39,11 +40,13 @@ internal static partial class AnswerCheck
 
         var numbers = NumbersIn(given);
         var acceptable = parsed.Sentences.Count is > 0 and <= MaxSentences
-            && parsed.Sentences.Any(sentence => sentence.Evidence.Count > 0)
-            && parsed.Sentences.All(sentence => sentence.Text.Trim().Length is > 0 and <= MaxSentenceLength
-                && sentence.Evidence.All(evidence.ContainsKey)
+            && parsed.Sentences.All(sentence => sentence is not null
+                && sentence.Text.Trim().Length is > 0 and <= MaxSentenceLength
+                && sentence.Text.All(IsPlain)
+                && sentence.Evidence.All(id => id is not null && evidence.ContainsKey(id))
                 && EvidenceIds().Matches(sentence.Text).All(id => evidence.ContainsKey(id.Value))
-                && NumbersIn(sentence.Text).IsSubsetOf(numbers));
+                && NumbersIn(sentence.Text).IsSubsetOf(numbers))
+            && parsed.Sentences.Any(sentence => sentence.Evidence.Count > 0);
 
         return acceptable
             ? new Explanation(
@@ -51,6 +54,11 @@ internal static partial class AnswerCheck
                 [.. parsed.Sentences.Select(sentence => new ExplainedSentence(sentence.Text.Trim(), [.. sentence.Evidence.Distinct().Select(id => evidence[id])]))])
             : null;
     }
+
+    // Invisible characters can reverse the digits of a number on the screen, and signs such as ½ are numbers that the pattern below does not see.
+    private static bool IsPlain(char character) => char.GetUnicodeCategory(character) is not
+        (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+            or UnicodeCategory.LetterNumber or UnicodeCategory.OtherNumber);
 
     // Whole numbers with their separators, so that 1,9 does not pass because 1 and 9 occur somewhere. IDs such as E12 are checked separately.
     private static HashSet<string> NumbersIn(string text) =>

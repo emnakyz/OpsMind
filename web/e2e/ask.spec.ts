@@ -82,3 +82,16 @@ test('without a model there is no question box', async ({ page }) => {
   await expect(page.locator('.verdict')).toBeVisible();
   await expect(box(page)).toHaveCount(0);
 });
+
+test('an answer never stays when the language changes', async ({ page }) => {
+  await withModel(page, (route) => route.fulfill(answered('Türkçe yanıt.', ['INC-2041-E15'])));
+  await page.goto(AT_1422);
+  await ask(page, 'Ne oldu?');
+  await expect(box(page)).toContainText('Türkçe yanıt.');
+
+  for (const language of ['en', 'tr']) {
+    await page.locator('select.language').selectOption(language);
+    await expect(page.locator('.verdict')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('Türkçe yanıt.');
+  }
+});

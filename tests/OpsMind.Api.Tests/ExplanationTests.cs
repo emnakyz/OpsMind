@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 
 namespace OpsMind.Api.Tests;
 
@@ -78,6 +79,71 @@ public sealed class ExplanationTests
         Assert.Contains("Dil modeline", (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("detail").GetString());
         Assert.Equal(HttpStatusCode.OK, await api.StatusOfAsync("/api/v1/incidents/INC-2041/analysis?at=2026-11-17T14:08:00Z", cookie: null));
         Assert.Equal(HttpStatusCode.OK, await api.StatusOfAsync("/health/ready", cookie: null));
+    }
+
+    [Theory]
+    [InlineData(500, "broken")]
+    [InlineData(200, "")]
+    [InlineData(200, "<html></html>")]
+    [InlineData(200, "[]")]
+    [InlineData(200, "{}")]
+    [InlineData(200, """{"id":"1","object":"chat.completion","created":0,"model":"fake","choices":[]}""")]
+    [InlineData(200, null)] // the connection breaks
+    [InlineData(302, "")]
+    public async Task Misbehaving_model_server_is_an_unavailable_model(int status, string? body)
+    {
+        await using var model = await FakeModel.StartAsync(async context =>
+        {
+            context.Response.StatusCode = status;
+            context.Response.ContentType = "application/json";
+            context.Response.Headers.Location = "http://127.0.0.1:1/elsewhere";
+            if (body is null)
+            {
+                context.Abort();
+                return;
+            }
+
+            await context.Response.WriteAsync(body);
+        });
+        await using var api = await RunningApi.StartAsync(null, model.Settings);
+
+        using var response = await PostAsync(api, Path, new { at = "2026-11-17T14:08:00Z" });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Too_many_waiting_questions_are_refused_and_the_others_are_answered()
+    {
+        var arrived = new SemaphoreSlim(0);
+        var release = new TaskCompletionSource();
+        await using var model = await FakeModel.StartAsync(async context =>
+        {
+            arrived.Release();
+            await release.Task;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                id = "1", @object = "chat.completion", created = 0, model = "fake",
+                choices = new[] { new { index = 0, finish_reason = "stop", message = new { role = "assistant", content = Good } } },
+            });
+        });
+        await using var api = await RunningApi.StartAsync(null, model.Settings);
+        Task<HttpResponseMessage> Ask() => PostAsync(api, Path, new { at = "2026-11-17T14:08:00Z" });
+
+        var questions = Enumerable.Range(0, 5).Select(_ => Ask()).ToList();
+        await arrived.WaitAsync(Cancellation);
+        for (var i = 0; i < 2; i++)
+        {
+            var first = await Task.WhenAny(questions);
+            Assert.Equal(HttpStatusCode.TooManyRequests, (await first).StatusCode);
+            questions.Remove(first);
+        }
+
+        release.SetResult();
+        foreach (var question in questions)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await question).StatusCode);
+        }
     }
 
     [Fact]

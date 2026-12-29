@@ -41,6 +41,11 @@ public static class AiOrchestrationModule
                 Endpoint = endpoint,
                 NetworkTimeout = Timeout.InfiniteTimeSpan, // The explainer has the time limit.
                 RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+                // A proxy from the environment would carry a request for this computer to another one.
+                Transport = new HttpClientPipelineTransport(new HttpClient(new SocketsHttpHandler { UseProxy = !local, AllowAutoRedirect = false })
+                {
+                    Timeout = Timeout.InfiniteTimeSpan,
+                }),
             });
 
         services.AddSingleton<IChatClient>(client.GetChatClient(model).AsIChatClient());

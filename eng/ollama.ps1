@@ -4,7 +4,8 @@
 $home_ = Join-Path $cache 'ollama-home'
 New-Item -ItemType Directory -Force $home_ | Out-Null
 
-# Ollama keeps a key, history and logs in the user profile. Only this process sees another one.
+# Ollama keeps a key, history and logs in the user profile. It sees another one; the shell that called this script gets its own back.
+$profileBefore = $env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA
 $env:USERPROFILE = $home_
 $env:LOCALAPPDATA = $home_
 $env:APPDATA = $home_
@@ -23,5 +24,10 @@ $env:OLLAMA_MAX_LOADED_MODELS = '1'
 $env:OLLAMA_NUM_PARALLEL = '1'
 $env:OLLAMA_KEEP_ALIVE = '5m'
 $env:OLLAMA_CONTEXT_LENGTH = '8192'
-& (Join-Path $cache 'tools\ollama\ollama.exe') @args
+try {
+    & (Join-Path $cache 'tools\ollama\ollama.exe') @args
+}
+finally {
+    $env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA = $profileBefore
+}
 exit $LASTEXITCODE

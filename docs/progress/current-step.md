@@ -36,7 +36,8 @@ v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog,
 **D3** (Incident API'si), **D5** (CI). **D4** (Incident Replay web ekranı). **D7** (Türkçe varsayılan,
 İngilizce tam destek), **D8** (vitrin hazırlığı). **D9** (public yayın) ve **D6** (`v0.1.0`, 2026-12-28).
 Demo yolu tamamlandı. **M1 Identity ve Tenancy** (ADR 0007) PR 5 ile birleştirildi (2026-12-29).
-Üzerinde çalışılan: **M3** (AI soyutlaması; yerel ve ücretsiz Qwen3.5 4B, Ollama ile yalnızca H diskinde).
+**M3** (yerel dil modeliyle denetlenmiş yanıtlar, ADR 0008) PR ile birleştirilir. Sıradaki: **M4** (belge yükleme);
+paketler ve disk için kullanıcı onayı gerekir.
 
 ## Kullanıcı onayı bekleyenler
 

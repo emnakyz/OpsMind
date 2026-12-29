@@ -11,6 +11,8 @@ internal sealed class FakeModel : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly Queue<string> _answers;
 
+    private RequestDelegate? _behavior;
+
     private FakeModel(WebApplication app, IEnumerable<string> answers)
     {
         _app = app;
@@ -22,24 +24,32 @@ internal sealed class FakeModel : IAsyncDisposable
 
     public string[] Settings => ["--Ai:Endpoint", $"{_app.Urls.Single()}/v1", "--Ai:Model", "fake"];
 
+    /// <summary>A server that misbehaves in the given way.</summary>
+    public static async Task<FakeModel> StartAsync(RequestDelegate behavior)
+    {
+        var model = await StartAsync();
+        model._behavior = behavior;
+        return model;
+    }
+
     public static async Task<FakeModel> StartAsync(params string[] answers)
     {
         var builder = WebApplication.CreateBuilder(["--urls", "http://127.0.0.1:0"]);
         builder.Logging.ClearProviders();
         var app = builder.Build();
         var model = new FakeModel(app, answers);
-        app.MapPost("/v1/chat/completions", model.AnswerAsync);
+        app.MapPost("/v1/chat/completions", context => model._behavior?.Invoke(context) ?? model.AnswerAsync(context));
         await app.StartAsync(TestContext.Current.CancellationToken);
         return model;
     }
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();
 
-    private async Task<IResult> AnswerAsync(HttpRequest request)
+    private async Task AnswerAsync(HttpContext context)
     {
-        var body = await request.ReadFromJsonAsync<JsonElement>();
+        var body = await context.Request.ReadFromJsonAsync<JsonElement>();
         Prompts.Add(string.Join("\n", body.GetProperty("messages").EnumerateArray().Select(message => message.GetProperty("content").ToString())));
-        return Results.Json(new
+        await context.Response.WriteAsJsonAsync(new
         {
             id = "1",
             @object = "chat.completion",

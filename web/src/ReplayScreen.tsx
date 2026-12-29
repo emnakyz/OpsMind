@@ -18,7 +18,7 @@ interface Props extends Replay {
 }
 
 export function ReplayScreen({ incident, events, turningPoints, canAsk }: Props) {
-  const { t, date } = useLanguage();
+  const { t, date, language } = useLanguage();
   const start = Date.parse(events[0]!.timestampUtc);
   const end = Date.parse(events.at(-1)!.timestampUtc);
   const [now, setNow] = useState(() => initialMoment(start, end, turningPoints));
@@ -131,7 +131,7 @@ export function ReplayScreen({ incident, events, turningPoints, canAsk }: Props)
         <div ref={panel} tabIndex={-1}>
           {analysis.state === 'ready' ? (
             <AnalysisPanel analysis={analysis.value} onCite={cite}>
-              {canAsk && <Ask key={latest} incidentId={incident.id} at={latest} question={question} onQuestion={setQuestion} onCite={cite} />}
+              {canAsk && <Ask key={`${language} ${latest}`} incidentId={incident.id} at={latest} question={question} onQuestion={setQuestion} onCite={cite} />}
             </AnalysisPanel>
           )
             : analysis.state === 'failed' ? <Notice title={t.analysisFailed} detail={t.failure[analysis.failure]} onRetry={retryAnalysis} />

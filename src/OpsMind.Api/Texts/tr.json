@@ -1,6 +1,7 @@
 {
   "analysis.invalid-moment": "'at' sorgu parametresi, saat dilimi farkı içeren bir ISO 8601 zaman damgası olmalıdır.",
   "explanation.invalid-question": "Soru boş olamaz ve en fazla 300 karakter olabilir.",
+  "explanation.model-busy": "Dil modeli başka soruları yanıtlıyor. Biraz sonra yeniden deneyin.",
   "explanation.model-unavailable": "Dil modeline ulaşılamıyor. Analiz bundan etkilenmez.",
   "session.sign-in-failed": "Oturum açılamadı. E-posta adresinizi ve parolanızı kontrol edin veya daha sonra yeniden deneyin."
 }

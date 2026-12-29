@@ -49,8 +49,14 @@ internal static class ExplanationEndpoints
                 var explanation = await explainer.ExplainAsync(BriefOf(replay, analysis), question, language, cancellationToken);
                 return TypedResults.Ok(new ExplanationResponse(explanation.Outcome, explanation.Sentences));
             }
-            catch (ModelUnavailableException)
+            catch (ModelBusyException)
             {
+                return Problem(ApiTexts.ModelBusy, StatusCodes.Status429TooManyRequests);
+            }
+            catch (ModelUnavailableException exception)
+            {
+                // The type only: messages can repeat what was sent.
+                app.Logger.LogWarning("The language model is not available: {Cause}", exception.InnerException?.GetType().Name);
                 return Problem(ApiTexts.ModelUnavailable, StatusCodes.Status503ServiceUnavailable);
             }
 

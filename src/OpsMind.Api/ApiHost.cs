@@ -146,9 +146,7 @@ public static class ApiHost
 
         // shortcut: per process and per client address, move to a shared store and per-tenant limits when there is more than one instance. Behind a proxy all clients share its address until forwarded headers are configured.
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, IPAddress>(context => PerAddress(context, "RateLimit:PermitsPerMinute", 300));
-        // The model answers one question at a time. Two may wait; more would only pile up behind a slow answer.
-        options.AddPolicy(ExplanationEndpoints.RateLimit, _ => RateLimitPartition.GetConcurrencyLimiter(
-            ExplanationEndpoints.RateLimit, _ => new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 2 }));
+        options.AddPolicy(ExplanationEndpoints.RateLimit, context => PerAddress(context, "RateLimit:ExplanationsPerMinute", 10));
         options.AddPolicy(SessionEndpoints.SignInRateLimit, context => PerAddress(context, "RateLimit:SignInsPerMinute", 10));
     }
 

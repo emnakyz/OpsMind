@@ -20,8 +20,8 @@ içine karışmadan görürsünüz.
 
 ![Saat 14:22'de Incident Replay: o ana kadarki zaman çizelgesi, desteklenen neden ve dayandığı kanıtlar](docs/assets/incident-replay.tr.png)
 
-> **Proje durumu:** geliştirmenin başlarında. Incident Replay sentetik verilerle çalışıyor ve henüz bir dil modeli
-> kullanmıyor. Demo modunda giriş yoktur, bu yüzden demoyu ağa açmayın.
+> **Proje durumu:** geliştirmenin başlarında. Incident Replay sentetik verilerle çalışıyor. Dil modeli isteğe
+> bağlıdır. Demo modunda giriş yoktur, bu yüzden demoyu ağa açmayın.
 
 ## Özellikler
 
@@ -29,13 +29,13 @@ içine karışmadan görürsünüz.
 |---|---|---|
 | Incident Replay ekranı | Seçilen her an için etkileşimli zaman çizelgesi, kanıtlar, hipotezler ve sonraki adımlar. Klavye ve dokunmatik kullanım, açık ve koyu tema | Çalışıyor (demo verisi) |
 | Incident Replay API'si | Zaman çizelgesi, seçilen ana ait analiz, dönüm noktaları ve geçmişteki benzer olaylar. Kural tabanlıdır: dil modeli çağırmaz ve iki neden tanır | Çalışıyor (demo verisi) |
+| Bir ana dair sorular (deneysel) | Kendi bilgisayarınızdaki bir dil modeli, bilinen kanıtlardan yanıt verir. Her yanıt denetlenir, denetlenmemiş metin gösterilmez. Varsayılan olarak kapalıdır | Çalışıyor (v0.1.0 sonrası) |
 | Hesaplar ve kiracı izolasyonu | Sunucu taraflı oturumla giriş, hesap kilitleme, operatörün oluşturduğu hesap ve kiracılar. Demoda kapalıdır | Çalışıyor (v0.1.0 sonrası) |
 | API sunucusu | Sağlık kontrolü uç noktaları, yapılandırılmış loglar, OpenAPI belgesi, istek hızı sınırı, istek gövdesi boyut sınırı, güvenlik başlıkları | Çalışıyor |
 | Modül sınırları | Bir modül başka bir modüle bağımlı olduğunda veya yeni bir proje denetimlerin dışında kaldığında başarısız olan mimari testler | Çalışıyor |
 | Derleme kuralları | Sabitlenmiş SDK, merkezi paket sürümleri, hata sayılan uyarılar, restore sırasında NuGet güvenlik açığı denetimi | Çalışıyor |
 | Sürekli entegrasyon | Debug ve Release yapılandırmalarında derleme ve test, uçtan uca testler, NuGet ve npm denetimi, tüm Git geçmişinde gizli bilgi taraması | Çalışıyor |
 | Dil desteği | Arayüz, API ve analiz metinleri. Varsayılan dil Türkçe, eksiksiz İngilizce desteği | Çalışıyor |
-| Yapay zekâ sağlayıcı soyutlaması | Yapılandırmayla seçilen sağlayıcı, akış hâlinde iletilen yanıtlar | Planlandı (M3) |
 | Bilgi tabanı | Belgelerin içeri alınması, bilgi getirme (retrieval), kaynak gösteren yanıtlar | Planlandı (M4-M6) |
 | Değerlendirme | Referans veri kümesi (golden dataset), kaynağa dayanma (groundedness) ve kaynak gösterme metrikleri | Planlandı (M8) |
 | Model destekli olay analizi | Önceliklendirme (triage), teşhis, aksiyon planları | Planlandı (M9) |
@@ -55,9 +55,10 @@ flowchart TB
 
     subgraph modules["Modüller"]
         incidents["Incidents<br/>(mevcut, demo verisi)"]
+        ai["AI Orchestration<br/>(mevcut, isteğe bağlı)"]
         identity["Identity<br/>(mevcut)"]
         tenancy["Tenancy<br/>(mevcut)"]
-        later["Knowledge, Documents, Retrieval,<br/>AI Orchestration, Approvals ve diğerleri<br/>(planlandı)"]
+        later["Knowledge, Documents, Retrieval,<br/>Approvals ve diğerleri<br/>(planlandı)"]
     end
 
     bb["BuildingBlocks<br/>(mevcut)"]
@@ -67,10 +68,12 @@ flowchart TB
 
     web --> api
     api --> incidents
+    api --> ai
     api --> identity
     api --> tenancy
     api -.-> later
     workers -.-> modules
+    ai --> bb
     identity --> bb
     tenancy --> bb
     incidents --> bb
@@ -81,7 +84,7 @@ flowchart TB
 
     classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
     classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
-    class bb,identity,tenancy,api,incidents,web,db exists
+    class bb,ai,identity,tenancy,api,incidents,web,db exists
     class later,workers,infra planned
 ```
 
@@ -96,6 +99,7 @@ Bu tercihlerin gerekçeleri [mimari karar kayıtlarında](docs/adr/README.md) (�
 - [0005: Azure dağıtım hedefi, teslimat hattı ve kalite analizi](docs/adr/0005-azure-deployment-and-delivery-quality.md)
 - [0006: Türkçe varsayılan, İngilizce tam destek](docs/adr/0006-languages.md)
 - [0007: Hesaplar, oturumlar ve kiracı izolasyonu](docs/adr/0007-identity-and-tenancy.md)
+- [0008: Dil modeli açıklar, kurallar karar verir](docs/adr/0008-explanations-by-a-language-model.md)
 
 ## Demoyu deneyin
 
@@ -154,6 +158,25 @@ dotnet run --project src/OpsMind.Api
 
 `create-user` en az 12 karakterlik bir parola sorar. Yukarıdaki kiracı, sentetik demo olaylarının sahibidir. Oturumların
 ve izolasyonun nasıl çalıştığı [ADR 0007](docs/adr/0007-identity-and-tenancy.md)'de (İngilizce) açıklanıyor.
+
+## Yerel bir dil modeline soru sorun
+
+OpsMind dil modeli olmadan da çalışır. Model varsa bir olayın belirli bir anına dair soru sorabilirsiniz. Nedeni yine
+kurallar belirler; model yalnızca açıklar ve yanıtı size gösterilmeden önce kanıtlarla karşılaştırılır
+([ADR 0008](docs/adr/0008-explanations-by-a-language-model.md), İngilizce). OpenAI uyumlu API sunan her sunucu olur,
+örneğin [Ollama](https://ollama.com):
+
+```powershell
+ollama pull qwen3.5:4b   # 3,3 GB, yaklaşık 4 GB boş ekran kartı belleği ister
+$env:Ai__Endpoint = "http://127.0.0.1:11434/v1"
+$env:Ai__Model = "qwen3.5:4b"
+dotnet run --project src/OpsMind.Api
+```
+
+Bu bilgisayarın dışındaki bir adres için ayrıca `Ai__AllowRemote=true` gerekir, çünkü olay verisini alır ve ücretli
+olabilir. Küçük ölçümümüzde (`eng/ai-eval.mjs`, 20 soru, tek olay, 2026-12-29) bu model yanıtlanabilir 12 sorunun
+11'ini uygun kanıtla yanıtladı, kanıtların yanıtlamadığı 8 sorunun 7'sini reddetti. Yönergeler aynı sorularla
+ayarlandı, bu yüzden başka sorularda sonuç daha düşük olabilir.
 
 ## Derleme ve test
 

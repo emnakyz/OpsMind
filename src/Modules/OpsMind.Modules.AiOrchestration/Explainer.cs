@@ -1,4 +1,3 @@
-using System.ClientModel;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
@@ -9,9 +8,14 @@ namespace OpsMind.Modules.AiOrchestration;
 internal sealed class Explainer(IChatClient model) : IExplainer
 {
     private const int Attempts = 2;
+    private const int MaxRunningAndWaiting = 3;
 
     // Loading a model from a slow disk takes minutes; an answer after that takes seconds.
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(6);
+
+    // shortcut: per process, use a shared limit when there is more than one instance. The model answers one question at a time.
+    private readonly SemaphoreSlim _turn = new(1, 1);
+    private int _runningAndWaiting;
 
     // The order of the fields matters: a small model that has to say first whether it can answer says no without looking.
     private static readonly ChatOptions _options = new()
@@ -43,9 +47,38 @@ internal sealed class Explainer(IChatClient model) : IExplainer
 
     public async Task<Explanation> ExplainAsync(Brief brief, string? question, Language language, CancellationToken cancellationToken)
     {
+        try
+        {
+            if (Interlocked.Increment(ref _runningAndWaiting) > MaxRunningAndWaiting)
+            {
+                throw new ModelBusyException();
+            }
+
+            await _turn.WaitAsync(cancellationToken);
+            try
+            {
+                return await AnswerAsync(brief, question, language, cancellationToken);
+            }
+            finally
+            {
+                _turn.Release();
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _runningAndWaiting);
+        }
+    }
+
+    private async Task<Explanation> AnswerAsync(Brief brief, string? question, Language language, CancellationToken cancellationToken)
+    {
         var evidence = brief.Evidence.ToDictionary(item => ShortId(item.Id), item => item.Id);
-        var given = Describe(brief, question);
-        List<ChatMessage> messages = [new(ChatRole.System, Instructions(language)), new(ChatRole.User, given)];
+        var given = Describe(brief);
+        List<ChatMessage> messages =
+        [
+            new(ChatRole.System, Instructions(language)),
+            new(ChatRole.User, $"{given}\nQuestion: {question ?? "What happened so far, what is the cause as far as it is known, and what comes next?"}"),
+        ];
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(_timeout);
@@ -71,8 +104,7 @@ internal sealed class Explainer(IChatClient model) : IExplainer
         {
             return (await model.GetResponseAsync(messages, _options, timeout)).Text;
         }
-        catch (Exception exception) when (exception is ClientResultException or HttpRequestException or AggregateException
-            || (exception is OperationCanceledException && !caller.IsCancellationRequested))
+        catch (Exception exception) when (!caller.IsCancellationRequested)
         {
             throw new ModelUnavailableException(exception);
         }
@@ -92,7 +124,7 @@ internal sealed class Explainer(IChatClient model) : IExplainer
         List the IDs of the evidence for every sentence that states a fact, and do not write IDs into the text. Answer in {(language == Language.Turkish ? "natural, professional Turkish" : "English")}, in at most 4 short sentences.
         """;
 
-    private static string Describe(Brief brief, string? question)
+    private static string Describe(Brief brief)
     {
         var text = new StringBuilder().AppendLine($"Moment: {brief.Moment}").AppendLine("Evidence:");
         foreach (var item in brief.Evidence)
@@ -119,7 +151,7 @@ internal sealed class Explainer(IChatClient model) : IExplainer
         AppendList(text, "Evidence still missing:", brief.MissingEvidence);
         AppendList(text, "Suggested steps:", brief.Steps.Select(step => $"{step.Description}{(step.RequiresApproval ? " (a person must approve it)" : "")} Based on {Ids(step.EvidenceIds)}."));
 
-        return text.AppendLine().Append($"Question: {question ?? "What happened so far, what is the cause as far as it is known, and what comes next?"}").ToString();
+        return text.ToString();
     }
 
     private static void AppendList(StringBuilder text, string heading, IEnumerable<string> items)
