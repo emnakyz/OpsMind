@@ -40,7 +40,7 @@ public sealed class SessionTests(PostgresFixture postgres)
         var session = await api.GetJsonAsync(Session, CookieOf(response));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal($$$"""{"mode":"Accounts","user":{"displayName":"Ada Test","email":"{{{email}}}","tenantName":"Tenant A"}}""", signedIn);
+        Assert.Equal($$$"""{"mode":"Accounts","user":{"displayName":"Ada Test","email":"{{{email}}}","tenantName":"Tenant A"},"explanations":false}""", signedIn);
         Assert.Equal(signedIn, session.GetRawText());
     }
 
@@ -49,7 +49,7 @@ public sealed class SessionTests(PostgresFixture postgres)
     {
         await using var api = await postgres.StartApiAsync();
 
-        Assert.Equal("""{"mode":"Accounts","user":null}""", (await api.GetJsonAsync(Session, cookie: null)).GetRawText());
+        Assert.Equal("""{"mode":"Accounts","user":null,"explanations":false}""", (await api.GetJsonAsync(Session, cookie: null)).GetRawText());
     }
 
     [Fact]

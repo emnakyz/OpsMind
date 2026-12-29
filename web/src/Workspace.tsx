@@ -11,7 +11,7 @@ import { useLoad } from './useLoad';
 const requestedIncident = () => new URLSearchParams(location.search).get('incident');
 
 // Everything a signed-in user sees. It is rebuilt for another user, so nothing loaded for one account survives into the next.
-export function Workspace({ account }: { account: ReactNode }) {
+export function Workspace({ account, canAsk }: { account: ReactNode; canAsk: boolean }) {
   const { t } = useLanguage();
   const { result: list, retry: retryList } = useLoad('incidents', (_, language, signal) => listIncidents(language, signal));
   const [selected, setSelected] = useState(requestedIncident);
@@ -64,7 +64,7 @@ export function Workspace({ account }: { account: ReactNode }) {
         {failed ? <Notice title={t.incidentFailed} detail={t.failure[failed.failure]} onRetry={retryFailed} />
           : list.state === 'ready' && list.value.length === 0 && !incidentId
             ? <Notice title={t.noIncidents} detail={t.noIncidentsDetail} />
-            : incident.state === 'ready' ? <ReplayScreen key={incidentId} {...incident.value} />
+            : incident.state === 'ready' ? <ReplayScreen key={incidentId} {...incident.value} canAsk={canAsk} />
               : <Notice title={t.loadingIncident} busy />}
       </main>
       <footer>

@@ -137,3 +137,13 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
     gösterirdi. Bunu bağımsız güvenlik incelemesi buldu.
   - Bilinmeyen hesapta da parola doğrulaması yapılır, yoksa yanıt süresi hesabın varlığını ele verir.
 - **Bilinen sınırlar:** Parola sıfırlama, rol ve çok faktörlü doğrulama yok. Hesap silmek veya kiracı kapatmak SQL ister.
+
+### M3 — Dil modeli açıklar, kurallar karar verir (ADR 0008)
+- **Önemli dosyalar:** `AiOrchestration` modülünde `Explainer.cs` ve `AnswerCheck.cs`, `ExplanationEndpoints.cs`, `web/src/Ask.tsx`.
+- **Kod akışı:** Host, seçilen ana kadarki kanıtı ve kuralların sonucunu bir özet (`Brief`) olarak modüle verir. Modelin
+  yanıtı JSON şemasıyla gelir; olmayan kanıt, kanıtta geçmeyen sayı veya gizli karakter varsa gösterilmez.
+- **Tuzaklar:**
+  - Küçük modele önce "cevaplayabilir misin?" diye sorulunca bakmadan hayır dedi (12 sorudan 3). Şemada önce ilgili
+    kanıtları listeletmek sonucu 11'e çıkardı.
+  - Yerel adrese giden istek `HTTP_PROXY` üzerinden dışarı çıkabiliyordu; bağımsız güvenlik incelemesi buldu.
+- **Bilinen sınırlar:** Denetim yanlış yorumu yakalayamaz. Ölçüm tek olayda 20 soruyla yapıldı.

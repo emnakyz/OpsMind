@@ -6,6 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Modules\OpsMind.Modules.AiOrchestration\OpsMind.Modules.AiOrchestration.csproj" />
     <ProjectReference Include="..\Modules\OpsMind.Modules.Identity\OpsMind.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\OpsMind.Modules.Incidents\OpsMind.Modules.Incidents.csproj" />
     <ProjectReference Include="..\Modules\OpsMind.Modules.Tenancy\OpsMind.Modules.Tenancy.csproj" />

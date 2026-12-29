@@ -1,4 +1,7 @@
 {
   "analysis.invalid-moment": "The query parameter 'at' must be an ISO 8601 timestamp with an offset.",
+  "explanation.invalid-question": "The question cannot be empty and can have at most 300 characters.",
+  "explanation.model-busy": "The language model is answering other questions. Try again in a moment.",
+  "explanation.model-unavailable": "The language model cannot be reached. The analysis is not affected.",
   "session.sign-in-failed": "Sign-in failed. Check your e-mail address and password, or try again later."
 }

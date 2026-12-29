@@ -24,10 +24,13 @@ internal static class IncidentEndpoints
             OkOrNotFound(queries.GetTurningPoints(tenantOf(context), id, context.GetLanguage())));
 
         incidents.MapGet("/{id}/analysis", Results<Ok<IncidentAnalysis>, NotFound, ProblemHttpResult> (string id, string? at, HttpContext context, IIncidentQueries queries) =>
-            DateTimeOffset.TryParseExact(at, _momentFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var moment)
+            TryParseMoment(at, out var moment)
                 ? queries.GetAnalysis(tenantOf(context), id, moment, context.GetLanguage()) is { } analysis ? TypedResults.Ok(analysis) : TypedResults.NotFound()
                 : TypedResults.Problem(texts[context.GetLanguage()][ApiTexts.InvalidMoment], statusCode: StatusCodes.Status400BadRequest));
     }
+
+    public static bool TryParseMoment(string? at, out DateTimeOffset moment) =>
+        DateTimeOffset.TryParseExact(at, _momentFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out moment);
 
     private static Results<Ok<T>, NotFound> OkOrNotFound<T>(T? value)
         where T : class => value is null ? TypedResults.NotFound() : TypedResults.Ok(value);

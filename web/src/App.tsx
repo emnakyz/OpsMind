@@ -19,6 +19,7 @@ export function App() {
     return (
       <Workspace
         key={user?.email}
+        canAsk={current.session.explanations}
         account={user && (
           <div className="account">
             <span className="who">{user.displayName}<small>{user.tenantName}</small></span>

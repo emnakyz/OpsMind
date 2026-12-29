@@ -1,9 +1,12 @@
 import type { Analysis, Hypothesis } from './api';
-import { shortId } from './format';
+import type { ReactNode } from 'react';
+import { Citations } from './Citations';
 import { useLanguage } from './i18n';
 
 interface Props {
   analysis: Analysis;
+  /** Shown below the verdict. */
+  children?: ReactNode;
   onCite: (evidenceId: string) => void;
 }
 
@@ -13,7 +16,7 @@ export const verdictOf = (analysis: Analysis) => supported(analysis)?.title;
 
 const ORDER = { Supported: 0, Open: 1, Contradicted: 2 };
 
-export function AnalysisPanel({ analysis, onCite }: Props) {
+export function AnalysisPanel({ analysis, onCite, children }: Props) {
   const { t } = useLanguage();
   const { hypotheses, missingEvidence, recommendedSteps, similarIncidents } = analysis;
   const cause = supported(analysis);
@@ -30,6 +33,8 @@ export function AnalysisPanel({ analysis, onCite }: Props) {
         </p>
         {!cause && hypotheses.length > 0 && <ul>{missingEvidence.map((text) => <li key={text}>{text}</li>)}</ul>}
       </div>
+
+      {children}
 
       {hypotheses.length > 0 && (
         <>
@@ -77,7 +82,7 @@ export function AnalysisPanel({ analysis, onCite }: Props) {
   );
 }
 
-function HypothesisItem({ hypothesis, cite }: { hypothesis: Hypothesis; cite: (ids: string[]) => React.ReactNode }) {
+function HypothesisItem({ hypothesis, cite }: { hypothesis: Hypothesis; cite: (ids: string[]) => ReactNode }) {
   const { t } = useLanguage();
   const { title, status, supportingEvidenceIds: supporting, contradictingEvidenceIds: contradicting } = hypothesis;
   return (
@@ -87,16 +92,5 @@ function HypothesisItem({ hypothesis, cite }: { hypothesis: Hypothesis; cite: (i
       {supporting.length > 0 && <p className="because">{t.supporting} {cite(supporting)}</p>}
       {contradicting.length > 0 && <p className="because">{t.contradicting} {cite(contradicting)}</p>}
     </li>
-  );
-}
-
-function Citations({ ids, onCite }: { ids: string[]; onCite: (id: string) => void }) {
-  const { t } = useLanguage();
-  return (
-    <span className="citations">
-      {ids.map((id) => (
-        <button key={id} type="button" aria-label={t.showEvidence(shortId(id))} onClick={() => onCite(id)}>{shortId(id)}</button>
-      ))}
-    </span>
   );
 }

@@ -14,6 +14,7 @@ internal static class ArchitectureModel
 
     // The marker types are the compile-time anchor for each assembly; loading by assembly name string would survive a rename silently.
     public static readonly Assembly ApiAssembly = typeof(OpsMind.Api.AssemblyMarker).Assembly;
+    public static readonly Assembly AiOrchestrationAssembly = typeof(OpsMind.Modules.AiOrchestration.AssemblyMarker).Assembly;
     public static readonly Assembly BuildingBlocksAssembly = typeof(OpsMind.BuildingBlocks.AssemblyMarker).Assembly;
     public static readonly Assembly IdentityAssembly = typeof(OpsMind.Modules.Identity.AssemblyMarker).Assembly;
     public static readonly Assembly IncidentsAssembly = typeof(OpsMind.Modules.Incidents.AssemblyMarker).Assembly;
@@ -21,9 +22,9 @@ internal static class ArchitectureModel
 
     // Declared before the lazy members below that use them: static initializers run in textual order.
     public static readonly IReadOnlyList<Assembly> ProductionAssemblies =
-        [ApiAssembly, BuildingBlocksAssembly, IdentityAssembly, IncidentsAssembly, TenancyAssembly];
+        [ApiAssembly, AiOrchestrationAssembly, BuildingBlocksAssembly, IdentityAssembly, IncidentsAssembly, TenancyAssembly];
 
-    public static readonly IReadOnlyList<Assembly> ModuleAssemblies = [IdentityAssembly, IncidentsAssembly, TenancyAssembly];
+    public static readonly IReadOnlyList<Assembly> ModuleAssemblies = [AiOrchestrationAssembly, IdentityAssembly, IncidentsAssembly, TenancyAssembly];
 
     private static readonly Lazy<Architecture> _loadedArchitecture = new(() =>
         new ArchLoader().LoadAssemblies([.. ProductionAssemblies]).Build());

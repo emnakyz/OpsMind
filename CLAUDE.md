@@ -49,6 +49,10 @@ Kök: `H:\PROJECTS_CLAUDE\OpsMindAI`
 - **Önce disk tablosu:** Bir program, araç veya imaj ilk kez kullanılmadan önce C, D, E ve H için ayrı ayrı ne
   yazılacağı ve yaklaşık boyutu tabloyla gösterilip onay istenir. Konum tahmin edilmez, ölçülür. Kurulumdan sonra
   disklerin önceki ve sonraki hâli karşılaştırılıp bildirilir.
+- **Yerel model:** `eng/ollama.ps1` her şeyi `.cache/` içine yazar. Model yüklüyken bellek dolar ve Windows C'deki `pagefile.sys`
+  dosyasını geçici olarak büyütebilir (2026-12-29: C boş alanı en düşük 46 GB; dosya model kapalıyken de yaklaşık
+  7 GB oynuyor). Kullanıcı bunu onayladı. Model yalnızca gerektiğinde açılır, iş bitince kapatılır; C'de 25 GB'tan az
+  boş yer varsa açılmaz.
 - **Docker istisnası:** Docker verisi D diskindedir. Kullanıcı 2026-12-28'de Docker kullanımına bu hâliyle izin
   verdi. Yeni imaj indirme yine kurulum onayına tabidir; kullanılmayan proje container'ları ve imajları biriktirilmez.
 - Claude Code'un oturum kayıtları ve geçici klasörü C diskindedir; proje bunu değiştiremez.

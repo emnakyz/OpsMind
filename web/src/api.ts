@@ -63,7 +63,12 @@ export interface Analysis {
   }[];
 }
 
-export type Failure = 'offline' | 'unreachable' | 'notFound' | 'tooMany' | 'signInRejected' | 'signedOut' | 'unexpected';
+export interface Explanation {
+  outcome: 'Answered' | 'NotKnown' | 'Discarded';
+  sentences: { text: string; evidenceIds: string[] }[];
+}
+
+export type Failure = 'offline' | 'unreachable' | 'notFound' | 'tooMany' | 'signInRejected' | 'signedOut' | 'modelUnavailable' | 'modelBusy' | 'unexpected';
 
 export class RequestError extends Error {
   readonly failure: Failure;
@@ -81,12 +86,15 @@ const urlOf = (path: string, language: string) => (EXPORTED
   ? `${import.meta.env.BASE_URL}demo-data/${language}${path || '/index'}.json`
   : `/api/v1/incidents${path}`);
 
+function refuseWithoutSession({ status }: Response) {
+  if (status !== 401) return;
+  dispatchEvent(new Event('opsmind:signed-out'));
+  throw new RequestError('signedOut');
+}
+
 async function get<T>(path: string, language: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(urlOf(path, language), { signal, headers: { 'Accept-Language': language } });
-  if (response.status === 401) {
-    dispatchEvent(new Event('opsmind:signed-out'));
-    throw new RequestError('signedOut');
-  }
+  refuseWithoutSession(response);
   if (!response.ok) {
     throw new RequestError(response.status === 404 ? 'notFound' : response.status === 429 ? 'tooMany' : 'unexpected');
   }
@@ -113,3 +121,17 @@ export async function loadIncident(id: string, language: string, signal: AbortSi
 
 export const loadAnalysis = (id: string, at: string, language: string, signal: AbortSignal) =>
   get<Analysis>(`/${encodeURIComponent(id)}/analysis${EXPORTED ? `/${Date.parse(at)}` : `?at=${encodeURIComponent(at)}`}`, language, signal);
+
+export async function askModel(id: string, at: string, question: string | null, language: string, signal: AbortSignal): Promise<Explanation> {
+  const response = await fetch(`/api/v1/incidents/${encodeURIComponent(id)}/explanation`, {
+    method: 'POST',
+    signal,
+    headers: { 'Accept-Language': language, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ at, question }),
+  });
+  refuseWithoutSession(response);
+  if (!response.ok) {
+    throw new RequestError(response.status === 503 ? 'modelUnavailable' : response.status === 429 ? 'modelBusy' : 'unexpected');
+  }
+  return response.json() as Promise<Explanation>;
+}

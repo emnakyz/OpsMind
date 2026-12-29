@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The screens around an account, with a scripted session. The real server is covered by OpsMind.Api.Tests.
 const USER = { displayName: 'Deniz Örnek', email: 'deniz@example.test', tenantName: 'Örnek Market' };
-const accounts = (user: typeof USER | null) => ({ json: { mode: 'Accounts', user } });
+const accounts = (user: typeof USER | null) => ({ json: { mode: 'Accounts', user, explanations: false } });
 
 interface Server {
   signedIn: boolean;
@@ -105,7 +105,7 @@ test('a session that ends while working asks for a new sign-in and returns to th
 });
 
 test('the demo asks for no account', async ({ page }) => {
-  await page.route('**/api/v1/session', (route) => route.fulfill({ json: { mode: 'Demo', user: null } }));
+  await page.route('**/api/v1/session', (route) => route.fulfill({ json: { mode: 'Demo', user: null, explanations: false } }));
   await page.goto(SHARED_LINK);
 
   await expect(page.locator('.verdict')).toBeVisible();

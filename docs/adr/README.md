@@ -47,9 +47,10 @@ Related choices that are intentionally left open, and where they will be decided
 | [0005](0005-azure-deployment-and-delivery-quality.md) | Azure deployment target, delivery pipeline and quality analysis | Accepted |
 | [0006](0006-languages.md) | Turkish by default, English in full, further languages by adding files | Accepted |
 | [0007](0007-identity-and-tenancy.md) | Accounts, sessions and tenant isolation | Accepted |
+| [0008](0008-explanations-by-a-language-model.md) | A language model explains, the rules decide | Accepted |
 
 ## Planned later ADRs
-- AI provider and model selection behind `IChatClient` and `IEmbeddingGenerator` (decided when the AI abstraction milestone starts)
+- Embedding model behind `IEmbeddingGenerator` (decided when retrieval starts)
 - Cross-module communication mechanism (decided when the first module needs it)
 - Managed Azure services for data, messaging and storage (decided in the Azure deployment milestone)
 - Policy for preview packages and for AI features evaluated but not implemented, as cases arise
