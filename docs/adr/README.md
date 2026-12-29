@@ -48,6 +48,7 @@ Related choices that are intentionally left open, and where they will be decided
 | [0006](0006-languages.md) | Turkish by default, English in full, further languages by adding files | Accepted |
 | [0007](0007-identity-and-tenancy.md) | Accounts, sessions and tenant isolation | Accepted |
 | [0008](0008-explanations-by-a-language-model.md) | A language model explains, the rules decide | Accepted |
+| [0009](0009-document-ingestion.md) | Document ingestion without a message broker or object storage | Accepted |
 
 ## Planned later ADRs
 - Embedding model behind `IEmbeddingGenerator` (decided when retrieval starts)
