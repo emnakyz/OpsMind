@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\src\OpsMind.Api\OpsMind.Api.csproj" />
     <ProjectReference Include="..\..\src\OpsMind.BuildingBlocks\OpsMind.BuildingBlocks.csproj" />
     <ProjectReference Include="..\..\src\Modules\OpsMind.Modules.AiOrchestration\OpsMind.Modules.AiOrchestration.csproj" />
+    <ProjectReference Include="..\..\src\Modules\OpsMind.Modules.Documents\OpsMind.Modules.Documents.csproj" />
     <ProjectReference Include="..\..\src\Modules\OpsMind.Modules.Identity\OpsMind.Modules.Identity.csproj" />
     <ProjectReference Include="..\..\src\Modules\OpsMind.Modules.Incidents\OpsMind.Modules.Incidents.csproj" />
     <ProjectReference Include="..\..\src\Modules\OpsMind.Modules.Tenancy\OpsMind.Modules.Tenancy.csproj" />

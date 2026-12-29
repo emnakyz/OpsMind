@@ -1,5 +1,9 @@
 {
   "analysis.invalid-moment": "'at' sorgu parametresi, saat dilimi farkı içeren bir ISO 8601 zaman damgası olmalıdır.",
+  "document.invalid-name": "Dosya adı eksik veya kullanılamıyor. En fazla 255 karakter olabilir; eğik çizgi ve kontrol karakteri içeremez.",
+  "document.quota-exceeded": "Yeni belge için yer kalmadı. Artık gerekmeyen belgeleri silin.",
+  "document.too-large": "Dosya 20 MB'den büyük.",
+  "document.unsupported-type": "Yalnızca PDF, DOCX, Markdown, metin ve log dosyaları desteklenir ve içerik dosya adıyla uyuşmalıdır. Metinler UTF-8 olmalıdır.",
   "explanation.invalid-question": "Soru boş olamaz ve en fazla 300 karakter olabilir.",
   "explanation.model-busy": "Dil modeli başka soruları yanıtlıyor. Biraz sonra yeniden deneyin.",
   "explanation.model-unavailable": "Dil modeline ulaşılamıyor. Analiz bundan etkilenmez.",

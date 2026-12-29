@@ -1,6 +1,8 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using Npgsql;
 using OpsMind.BuildingBlocks;
+using OpsMind.Modules.Documents;
 using OpsMind.Modules.Identity;
 using OpsMind.Modules.Tenancy;
 
@@ -14,20 +16,28 @@ public static class OperatorCommands
           migrate
           create-tenant --id <guid> --name <name>
           create-user --tenant <guid> --email <mail> --name <display name>
+          process-documents [--once]
         The password of a user is read from standard input and needs at least 12 characters.
+        The processing of documents runs until it is stopped, or with --once until nothing is waiting. It ends with 3 when a file
+        blocks it and has to be started again then.
         The database comes from the setting ConnectionStrings:OpsMind.
         """;
+
+    private const string ProcessDocuments = "process-documents";
+    private const string Once = "--once";
 
     // Settings for the web server start with a dash or a slash, or have the form key=value.
     public static bool IsCommand(string[] args) => args is [{ Length: > 0 } first, ..] && first[0] is not ('-' or '/') && !first.Contains('=');
 
     /// <param name="args">The command and its options. An option with a colon in its name is a setting and overrides the configuration.</param>
     /// <param name="readPassword">Called only when a command needs a password.</param>
-    /// <returns>The exit code: 0 done, 1 refused, 2 wrong usage.</returns>
+    /// <returns>The exit code: 0 done, 1 refused, 2 wrong usage, 3 blocked by a document and to be started again.</returns>
     public static async Task<int> RunAsync(
         string[] args, Func<string?> readPassword, TextWriter output, TextWriter error, CancellationToken cancellationToken = default)
     {
-        if (ParseOptions(args[1..]) is not { } options)
+        // The only option without a value.
+        var once = args[0] == ProcessDocuments && args.Contains(Once);
+        if (ParseOptions([.. args[1..].Where(arg => !once || arg != Once)]) is not { } options)
         {
             return await FailAsync(error, 2, Usage);
         }
@@ -41,6 +51,7 @@ public static class OperatorCommands
             {
                 await IdentityModule.MigrateAsync(services, cancellationToken);
                 await TenancyModule.MigrateAsync(services, cancellationToken);
+                await DocumentsModule.MigrateAsync(services, cancellationToken);
                 await output.WriteLineAsync("The database is up to date.");
                 return 0;
             },
@@ -70,6 +81,23 @@ public static class OperatorCommands
 
                 await output.WriteLineAsync("The user was created.");
                 return 0;
+            },
+            ProcessDocuments when options.Count == 0 => async services =>
+            {
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
+                using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
+                await output.WriteLineAsync("Processing documents.");
+
+                return await DocumentsModule.ProcessAsync(services, once, stop.Token)
+                    ? 0
+                    : await FailAsync(error, 3, "A document took too long and was given up. Start the command again for the others.");
+
+                void Stop(PosixSignalContext signal)
+                {
+                    signal.Cancel = true;
+                    stop.Cancel();
+                }
             },
             _ => null,
         };

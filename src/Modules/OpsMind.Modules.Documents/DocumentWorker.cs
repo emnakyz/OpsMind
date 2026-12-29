@@ -1,0 +1,151 @@
+using Microsoft.EntityFrameworkCore;
+using OpsMind.Modules.Documents.Parsing;
+
+namespace OpsMind.Modules.Documents;
+
+internal enum WorkResult
+{
+    NothingWaiting,
+    Processed,
+    ParserHangs,
+}
+
+internal sealed class DocumentWorker(DocumentsDbContext database)
+{
+    private const int MaxAttempts = 3;
+
+    // Longer than parsing may take plus reading and storing. After that the worker is taken for dead.
+    private static readonly TimeSpan _claimLifetime = TimeSpan.FromMinutes(3);
+
+    // Replaced by tests only, to stand in for files that hang or crash a parser.
+    public Func<DocumentKind, byte[], CancellationToken, ParsedDocument> Parse { get; init; } = DocumentParser.Parse;
+
+    public TimeSpan ParseLimit { get; init; } = TimeSpan.FromMinutes(2);
+
+    public async Task<WorkResult> ProcessNextAsync(CancellationToken cancellationToken)
+    {
+        await database.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE documents."Documents" SET "Status" = 'Failed', "Failure" = 'Crashed'
+            WHERE "Status" = 'Processing' AND "ClaimedAtUtc" < now() - {_claimLifetime} AND "Attempts" >= {MaxAttempts}
+            """,
+            cancellationToken);
+
+        if (await ClaimAsync(cancellationToken) is not { } document)
+        {
+            return WorkResult.NothingWaiting;
+        }
+
+        try
+        {
+            return await ProcessAsync(document, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Stopping the worker says nothing about the file, so the attempt does not count.
+            await Claimed(document).ExecuteUpdateAsync(
+                set => set.SetProperty(d => d.Status, DocumentStatus.Pending).SetProperty(d => d.Attempts, d => d.Attempts - 1), CancellationToken.None);
+            throw;
+        }
+    }
+
+    // One statement and therefore committed before parsing starts: a file that kills the process has used up an attempt.
+    private async Task<DocumentRecord?> ClaimAsync(CancellationToken cancellationToken) =>
+        (await database.Documents.FromSql(
+            $"""
+            UPDATE documents."Documents" SET "Status" = 'Processing', "Attempts" = "Attempts" + 1, "ClaimedAtUtc" = now()
+            WHERE "Id" = (
+                SELECT "Id" FROM documents."Documents"
+                WHERE "Status" = 'Pending' OR ("Status" = 'Processing' AND "ClaimedAtUtc" < now() - {_claimLifetime})
+                ORDER BY "UploadedAtUtc"
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED)
+            RETURNING *
+            """).AsNoTracking().ToListAsync(cancellationToken)).SingleOrDefault();
+
+    private async Task<WorkResult> ProcessAsync(DocumentRecord document, CancellationToken cancellationToken)
+    {
+        if (await database.Files.Where(file => file.DocumentId == document.Id).Select(file => file.Content).SingleOrDefaultAsync(cancellationToken) is not { } content)
+        {
+            return WorkResult.Processed; // Deleted in the meantime.
+        }
+
+        // Not disposed: a parser that hangs keeps using the token.
+        var stop = new CancellationTokenSource();
+        ParsedDocument parsed;
+        try
+        {
+            var parsing = Task.Factory.StartNew(() => Parse(document.Kind, content, stop.Token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            parsed = await parsing.WaitAsync(ParseLimit, cancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            await FailAsync(document, DocumentFailure.TimedOut, cancellationToken);
+            return WorkResult.ParserHangs;
+        }
+        catch (ParsingException exception)
+        {
+            await FailAsync(document, exception.Failure, cancellationToken);
+            return WorkResult.Processed;
+        }
+        finally
+        {
+            await stop.CancelAsync();
+        }
+
+        await StoreAsync(document, parsed, cancellationToken);
+        return WorkResult.Processed;
+    }
+
+    private async Task StoreAsync(DocumentRecord document, ParsedDocument parsed, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var stillClaimed = await Claimed(document).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(d => d.Status, DocumentStatus.Ready)
+                .SetProperty(d => d.Failure, (DocumentFailure?)null)
+                .SetProperty(d => d.Language, parsed.Language)
+                .SetProperty(d => d.SectionCount, parsed.Sections.Count),
+            cancellationToken) > 0;
+        if (!stillClaimed)
+        {
+            return;
+        }
+
+        await database.Sections.Where(section => section.DocumentId == document.Id).ExecuteDeleteAsync(cancellationToken);
+        database.Sections.AddRange(parsed.Sections.Select(section => new SectionRecord
+        {
+            DocumentId = document.Id,
+            Number = section.Number,
+            Page = section.Place.Page,
+            Heading = section.Place.Heading,
+            FromLine = section.Place.FromLine,
+            ToLine = section.Place.ToLine,
+            Text = section.Text,
+        }));
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task FailAsync(DocumentRecord document, DocumentFailure failure, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var stillClaimed = await Claimed(document).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(d => d.Status, DocumentStatus.Failed)
+                .SetProperty(d => d.Failure, failure)
+                .SetProperty(d => d.Language, (string?)null)
+                .SetProperty(d => d.SectionCount, 0),
+            cancellationToken) > 0;
+        if (stillClaimed)
+        {
+            await database.Sections.Where(section => section.DocumentId == document.Id).ExecuteDeleteAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    // No row when the document was deleted, or when this worker was taken for dead and another one has it.
+    private IQueryable<DocumentRecord> Claimed(DocumentRecord document) =>
+        database.Documents.Where(d => d.Id == document.Id && d.Status == DocumentStatus.Processing && d.Attempts == document.Attempts);
+}

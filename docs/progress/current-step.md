@@ -38,6 +38,8 @@ v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog,
 Demo yolu tamamlandı. **M1 Identity ve Tenancy** (ADR 0007) PR 5 ile birleştirildi (2026-12-29).
 **M3** (yerel dil modeliyle denetlenmiş yanıtlar, ADR 0008) PR 6 ile birleştirildi.
 Üzerinde çalışılan: **M4** (belge yükleme, ADR 0009; PdfPig 0.1.16 onaylandı).
+**Ara verildi (2026-12-29):** `feat/documents` dalında yarım iş var, derlenmeyebilir. Devam: Documents modülünü ADR 0009'a göre
+tamamla, testleri çalıştır, gerçek dosyalarla dene, güvenlik incelemesi, PR.
 
 ## Kullanıcı onayı bekleyenler
 

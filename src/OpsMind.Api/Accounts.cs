@@ -6,12 +6,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Npgsql;
 using OpsMind.BuildingBlocks;
+using OpsMind.Modules.Documents;
 using OpsMind.Modules.Identity;
 using OpsMind.Modules.Tenancy;
 
 namespace OpsMind.Api;
 
-/// <summary>Accounts mode (ADR 0007): the modules that store accounts and tenants, and the cookie session on top of them.</summary>
+/// <summary>Accounts mode (ADR 0007): the modules that store accounts, tenants and documents, and the cookie session on top of them.</summary>
 internal static class Accounts
 {
     private const string Scheme = CookieAuthenticationDefaults.AuthenticationScheme;
@@ -46,7 +47,7 @@ internal static class Accounts
     }
 
     public static void AddModules(IServiceCollection services, string connectionString) =>
-        services.AddIdentityModule(connectionString).AddTenancyModule(connectionString);
+        services.AddIdentityModule(connectionString).AddTenancyModule(connectionString).AddDocumentsModule(connectionString);
 
     public static void AddSessions(WebApplicationBuilder builder)
     {

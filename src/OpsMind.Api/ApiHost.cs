@@ -70,7 +70,7 @@ public static class ApiHost
 
         // After the static files, which carry both languages and do not vary.
         app.UseRequestLanguage();
-        app.Use(AcceptOnlyJsonAsync);
+        app.Use(AcceptOnlySafeTypesAsync);
 
         if (connectionString is not null)
         {
@@ -110,6 +110,11 @@ public static class ApiHost
         }
 
         app.MapIncidentEndpoints(getTenant, texts);
+        if (connectionString is not null)
+        {
+            app.MapDocumentEndpoints(getTenant, texts);
+        }
+
         if (explanations)
         {
             app.MapExplanationEndpoint(getTenant, texts);
@@ -118,15 +123,17 @@ public static class ApiHost
         return app;
     }
 
-    // Other sites can send forms and plain text without asking first, but not JSON. Together with SameSite this stops cross-site request forgery.
-    private static Task AcceptOnlyJsonAsync(HttpContext context, RequestDelegate next)
+    // Other sites can send forms and plain text without asking first, but neither JSON nor the raw body of an upload. Together with SameSite this stops cross-site request forgery.
+    private static Task AcceptOnlySafeTypesAsync(HttpContext context, RequestDelegate next)
     {
         var request = context.Request;
         var changesState = !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && !HttpMethods.IsOptions(request.Method);
-        var isJson = MediaTypeHeaderValue.TryParse(request.ContentType, out var type) && type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase);
+        var isSafe = MediaTypeHeaderValue.TryParse(request.ContentType, out var type)
+            && (type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
+                || (DocumentEndpoints.IsUpload(request) && type.MediaType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase)));
 
         // DELETE usually has no body and therefore no type. A form cannot send it.
-        if (!changesState || isJson || (HttpMethods.IsDelete(request.Method) && request.ContentType is null) || !request.Path.StartsWithSegments("/api"))
+        if (!changesState || isSafe || (HttpMethods.IsDelete(request.Method) && request.ContentType is null) || !request.Path.StartsWithSegments("/api"))
         {
             return next(context);
         }
@@ -147,6 +154,7 @@ public static class ApiHost
         // shortcut: per process and per client address, move to a shared store and per-tenant limits when there is more than one instance. Behind a proxy all clients share its address until forwarded headers are configured.
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, IPAddress>(context => PerAddress(context, "RateLimit:PermitsPerMinute", 300));
         options.AddPolicy(ExplanationEndpoints.RateLimit, context => PerAddress(context, "RateLimit:ExplanationsPerMinute", 10));
+        options.AddPolicy(DocumentEndpoints.UploadRateLimit, context => PerAddress(context, "RateLimit:UploadsPerMinute", 30));
         options.AddPolicy(SessionEndpoints.SignInRateLimit, context => PerAddress(context, "RateLimit:SignInsPerMinute", 10));
     }
 

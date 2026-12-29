@@ -1,0 +1,60 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using OpsMind.BuildingBlocks;
+using OpsMind.Modules.Documents;
+
+namespace OpsMind.Api;
+
+/// <summary>Documents of a tenant (ADR 0009). Mapped only with accounts.</summary>
+internal static class DocumentEndpoints
+{
+    public const string UploadRateLimit = "upload";
+
+    private const string Route = "/api/v1/documents";
+
+    /// <param name="tenantOf">The tenant of the session. Never read the tenant from the request.</param>
+    public static void MapDocumentEndpoints(this WebApplication app, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts)
+    {
+        var documents = app.MapGroup(Route);
+
+        documents.MapGet("/", (HttpContext context, IDocuments store, CancellationToken cancellationToken) => store.ListAsync(tenantOf(context), cancellationToken));
+
+        documents.MapPost("/", async Task<Results<Created<DocumentInfo>, Ok<DocumentInfo>, ProblemHttpResult>> (
+            Stream body, [FromHeader(Name = "X-File-Name")] string? fileName, HttpContext context, IDocuments store, CancellationToken cancellationToken) =>
+        {
+            using var content = new MemoryStream();
+            try
+            {
+                await body.CopyToAsync(content, cancellationToken);
+            }
+            catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                return Problem(ApiTexts.DocumentTooLarge, StatusCodes.Status413PayloadTooLarge);
+            }
+
+            var result = await store.UploadAsync(tenantOf(context), Uri.UnescapeDataString(fileName ?? ""), content.ToArray(), cancellationToken);
+            return result.Outcome switch
+            {
+                UploadOutcome.Created => TypedResults.Created((string?)null, result.Document),
+                UploadOutcome.Exists => TypedResults.Ok(result.Document),
+                UploadOutcome.InvalidName => Problem(ApiTexts.DocumentInvalidName, StatusCodes.Status400BadRequest),
+                UploadOutcome.QuotaExceeded => Problem(ApiTexts.DocumentQuotaExceeded, StatusCodes.Status409Conflict),
+                _ => Problem(ApiTexts.DocumentUnsupportedType, StatusCodes.Status415UnsupportedMediaType),
+            };
+
+            ProblemHttpResult Problem(string key, int statusCode) => TypedResults.Problem(texts[context.GetLanguage()][key], statusCode: statusCode);
+        }).RequireRateLimiting(UploadRateLimit).WithMetadata(new RequestSizeLimitAttribute(DocumentsModule.MaxFileBytes));
+
+        documents.MapGet("/{id:guid}/sections", async Task<Results<Ok<IReadOnlyList<DocumentSection>>, NotFound>> (
+            Guid id, HttpContext context, IDocuments store, CancellationToken cancellationToken) =>
+            await store.GetSectionsAsync(tenantOf(context), id, cancellationToken) is { } sections ? TypedResults.Ok(sections) : TypedResults.NotFound());
+
+        documents.MapDelete("/{id:guid}", async Task<Results<NoContent, NotFound>> (
+            Guid id, HttpContext context, IDocuments store, CancellationToken cancellationToken) =>
+            await store.DeleteAsync(tenantOf(context), id, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound());
+    }
+
+    /// <summary>The one request whose body is a file instead of JSON.</summary>
+    public static bool IsUpload(HttpRequest request) =>
+        HttpMethods.IsPost(request.Method) && request.Path.StartsWithSegments(Route, out var rest) && rest.Value is null or "" or "/";
+}
