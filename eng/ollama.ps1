@@ -9,6 +9,12 @@ $env:USERPROFILE = $home_
 $env:LOCALAPPDATA = $home_
 $env:APPDATA = $home_
 $env:OLLAMA_MODELS = Join-Path $cache 'models'
+# A loaded model fills the memory, and Windows then grows its page file on the system drive.
+$system = Get-PSDrive ($env:SystemDrive.TrimEnd(':'))
+if ($args[0] -eq 'serve' -and $system.Free -lt 25GB) {
+    throw ('Only {0:N0} GB are free on {1}. The model needs at least 25 GB there while it runs.' -f ($system.Free / 1GB), $env:SystemDrive)
+}
+
 # Loopback only, and no cloud models: prompts never leave this computer.
 $env:OLLAMA_HOST = '127.0.0.1:11434'
 $env:OLLAMA_NO_CLOUD = '1'
@@ -16,5 +22,6 @@ $env:OLLAMA_NO_CLOUD = '1'
 $env:OLLAMA_MAX_LOADED_MODELS = '1'
 $env:OLLAMA_NUM_PARALLEL = '1'
 $env:OLLAMA_KEEP_ALIVE = '5m'
+$env:OLLAMA_CONTEXT_LENGTH = '8192'
 & (Join-Path $cache 'tools\ollama\ollama.exe') @args
 exit $LASTEXITCODE

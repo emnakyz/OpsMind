@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Net.Http.Headers;
 using OpsMind.BuildingBlocks;
+using OpsMind.Modules.AiOrchestration;
 using OpsMind.Modules.Incidents;
 using Serilog;
 using Serilog.Events;
@@ -37,6 +38,7 @@ public static class ApiHost
         builder.Services.AddHealthChecks();
         builder.Services.AddRateLimiter(ConfigureRateLimiter);
         builder.Services.AddIncidentsModule();
+        var explanations = builder.Services.AddAiOrchestrationModule(builder.Configuration);
 
         var connectionString = Accounts.FindConnectionString(builder.Configuration);
         if (connectionString is not null)
@@ -94,16 +96,23 @@ public static class ApiHost
         app.Logger.LogInformation("Starting in {Mode} mode", connectionString is null ? SessionMode.Demo : SessionMode.Accounts);
 
         var texts = ApiTexts.Load();
+        Func<HttpContext, TenantId> getTenant;
         if (connectionString is null)
         {
             var demoTenant = new TenantId(app.Configuration.GetValue<Guid>("Demo:TenantId"));
-            app.MapDemoSessionEndpoints();
-            app.MapIncidentEndpoints(_ => demoTenant, texts);
+            getTenant = _ => demoTenant;
+            app.MapDemoSessionEndpoints(explanations);
         }
         else
         {
-            app.MapSessionEndpoints(texts);
-            app.MapIncidentEndpoints(context => context.User.GetTenant(), texts);
+            getTenant = context => context.User.GetTenant();
+            app.MapSessionEndpoints(texts, explanations);
+        }
+
+        app.MapIncidentEndpoints(getTenant, texts);
+        if (explanations)
+        {
+            app.MapExplanationEndpoint(getTenant, texts);
         }
 
         return app;
@@ -137,6 +146,9 @@ public static class ApiHost
 
         // shortcut: per process and per client address, move to a shared store and per-tenant limits when there is more than one instance. Behind a proxy all clients share its address until forwarded headers are configured.
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, IPAddress>(context => PerAddress(context, "RateLimit:PermitsPerMinute", 300));
+        // The model answers one question at a time. Two may wait; more would only pile up behind a slow answer.
+        options.AddPolicy(ExplanationEndpoints.RateLimit, _ => RateLimitPartition.GetConcurrencyLimiter(
+            ExplanationEndpoints.RateLimit, _ => new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 2 }));
         options.AddPolicy(SessionEndpoints.SignInRateLimit, context => PerAddress(context, "RateLimit:SignInsPerMinute", 10));
     }
 
