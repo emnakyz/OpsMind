@@ -10,10 +10,10 @@ namespace OpsMind.Modules.Documents.Parsing;
 /// </summary>
 internal static partial class LanguageDetector
 {
-    // Left out because both languages use them: "on", "in", "an", "at" and "is" are Turkish words as well.
+    // Left out because both languages use them: "on", "in", "an", "at" and "is" are Turkish words as well, "her" is an English one, and "var" stands in paths and code.
     // "icin" and "degil": Turkish is often typed without its own letters.
     private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> _turkish = Words(
-        "ve", "bir", "bu", "için", "icin", "ile", "da", "de", "olarak", "veya", "sonra", "önce", "gibi", "daha", "çok", "değil", "degil", "olan", "her", "ne", "ama", "kadar", "göre", "hata", "yok", "var");
+        "ve", "bir", "bu", "için", "icin", "ile", "da", "de", "olarak", "veya", "sonra", "önce", "gibi", "daha", "çok", "değil", "degil", "olan", "ne", "ama", "kadar", "göre", "hata", "yok");
 
     private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> _english = Words(
         "the", "and", "to", "for", "with", "not", "that", "are", "was", "from", "this", "be", "by", "or", "it", "as", "if", "when", "has", "have", "will", "failed", "after", "before");

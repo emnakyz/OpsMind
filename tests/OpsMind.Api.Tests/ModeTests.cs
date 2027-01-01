@@ -30,6 +30,21 @@ public sealed class ModeTests
     }
 
     [Theory]
+    [InlineData("GET", "")]
+    [InlineData("POST", "")]
+    [InlineData("GET", "/6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10/sections")]
+    [InlineData("DELETE", "/6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10")]
+    public async Task Demo_has_no_documents(string method, string path)
+    {
+        await using var api = await RunningApi.StartAsync();
+        using var content = new ByteArrayContent([1]) { Headers = { ContentType = new("application/octet-stream") } };
+
+        using var response = await api.SendAsync(new HttpMethod(method), DocumentRequests.Documents + path, content: method == "POST" ? content : null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("  ")]
     [InlineData("secret-value")]

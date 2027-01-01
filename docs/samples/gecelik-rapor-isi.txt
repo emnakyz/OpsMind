@@ -1,0 +1,6 @@
+2026-10-12T01:58:03Z INFO  rapor-isi Gecelik rapor başlatıldı, 1840 müşteri işlenecek
+2026-10-12T01:58:04Z WARN  rapor-isi Her müşteri için ayrı veritabanı bağlantısı açılıyor
+2026-10-12T02:04:41Z WARN  billing-db Kullanımdaki bağlantı sayısı 55, üst sınır 80
+2026-10-12T02:11:19Z ERROR billing-api Havuzdan bağlantı alınamadı, 30 sn beklendi
+2026-10-12T02:36:52Z INFO  rapor-isi İş operatör tarafından durduruldu, 611 müşteri işlendi
+2026-10-12T02:38:10Z INFO  billing-db Kullanımdaki bağlantı sayısı 12
