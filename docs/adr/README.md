@@ -49,9 +49,9 @@ Related choices that are intentionally left open, and where they will be decided
 | [0007](0007-identity-and-tenancy.md) | Accounts, sessions and tenant isolation | Accepted |
 | [0008](0008-explanations-by-a-language-model.md) | A language model explains, the rules decide | Accepted |
 | [0009](0009-document-ingestion.md) | Document ingestion without a message broker or object storage | Accepted |
+| [0010](0010-hybrid-search.md) | Hybrid search in the Documents module | Accepted |
 
 ## Planned later ADRs
-- Embedding model behind `IEmbeddingGenerator` (decided when retrieval starts)
 - Cross-module communication mechanism (decided when the first module needs it)
 - Managed Azure services for data, messaging and storage (decided in the Azure deployment milestone)
 - Policy for preview packages and for AI features evaluated but not implemented, as cases arise
