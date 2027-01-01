@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using OpsMind.Modules.Documents.Parsing;
 using UglyToad.PdfPig.Writer;
@@ -144,7 +145,27 @@ public sealed class DocumentParserTests
         static byte[] Filled(int length) => Encoding.UTF8.GetBytes(new string('x', length));
     }
 
+    // Composing letters takes quadratic time in a run of marks, and a few hundred bytes of DOCX unpack to millions of them.
+    [Fact]
+    public void Endless_marks_cost_no_time()
+    {
+        var marks = string.Concat(Enumerable.Repeat("\u0301\u0323", (SectionList.MaxCharacters / 2) - 10));
+        var file = SampleFiles.Docx(SampleFiles.Paragraph($"a{marks}", "Balk1"));
+        var markdown = Encoding.UTF8.GetBytes($"# a{marks}");
+        Assert.True(file.Length < 64 * 1024);
+
+        var started = Stopwatch.GetTimestamp();
+        var section = Assert.Single(Parse(DocumentKind.Docx, file).Sections);
+        Assert.Single(Parse(DocumentKind.Markdown, markdown).Sections);
+        Assert.Equal(DocumentFailure.TooLong, FailureOf(DocumentKind.Docx, SampleFiles.Docx(SampleFiles.Paragraph(marks + marks))));
+
+        Assert.True(Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(5), $"Took {Stopwatch.GetElapsedTime(started)}.");
+        Assert.InRange(section.Text.Length, 2, 31);
+        Assert.Equal(section.Text, section.Place.Heading);
+    }
+
     [Theory]
+    [InlineData("a\uFFFEb", "ab")]
     [InlineData("a\0b\u0007c\td\u001b[31m", "abc\td[31m")]
     [InlineData("a\r\nb\rc\fd\u0085e\u2028f", "a\nb\nc\nd\ne\nf")]
     [InlineData("invoice\u202Efdp.exe \u2066x\u2069 \u200Fy\u061C\uFEFF", "invoicefdp.exe x y")]

@@ -6,6 +6,9 @@ namespace OpsMind.Modules.Documents;
 internal enum WorkResult
 {
     NothingWaiting,
+
+    /// <summary>Nothing to claim now, but documents are still in the hands of other workers, alive or dead.</summary>
+    OthersAtWork,
     Processed,
     ParserHangs,
 }
@@ -22,20 +25,23 @@ internal sealed class DocumentWorker(DocumentsDbContext database)
 
     public TimeSpan ParseLimit { get; init; } = TimeSpan.FromMinutes(2);
 
-    public async Task<WorkResult> ProcessNextAsync(CancellationToken cancellationToken)
+    public async Task<WorkResult> ProcessNextAsync(Guid worker, Action<Guid> claimed, CancellationToken cancellationToken)
     {
         await database.Database.ExecuteSqlAsync(
             $"""
             UPDATE documents."Documents" SET "Status" = 'Failed', "Failure" = 'Crashed'
-            WHERE "Status" = 'Processing' AND "ClaimedAtUtc" < now() - {_claimLifetime} AND "Attempts" >= {MaxAttempts}
+            WHERE "Status" = 'Processing' AND "Attempts" >= {MaxAttempts} AND ("ClaimedBy" = {worker} OR "ClaimedAtUtc" < now() - {_claimLifetime})
             """,
             cancellationToken);
 
-        if (await ClaimAsync(cancellationToken) is not { } document)
+        if (await ClaimAsync(worker, cancellationToken) is not { } document)
         {
-            return WorkResult.NothingWaiting;
+            return await database.Documents.AnyAsync(d => d.Status == DocumentStatus.Pending || d.Status == DocumentStatus.Processing, cancellationToken)
+                ? WorkResult.OthersAtWork
+                : WorkResult.NothingWaiting;
         }
 
+        claimed(document.Id);
         try
         {
             return await ProcessAsync(document, cancellationToken);
@@ -50,17 +56,23 @@ internal sealed class DocumentWorker(DocumentsDbContext database)
     }
 
     // One statement and therefore committed before parsing starts: a file that kills the process has used up an attempt.
-    private async Task<DocumentRecord?> ClaimAsync(CancellationToken cancellationToken) =>
+    // Tenants take turns, so that many documents of one do not hold up the others. Inside a tenant the oldest document comes first.
+    private async Task<DocumentRecord?> ClaimAsync(Guid worker, CancellationToken cancellationToken) =>
         (await database.Documents.FromSql(
             $"""
-            UPDATE documents."Documents" SET "Status" = 'Processing', "Attempts" = "Attempts" + 1, "ClaimedAtUtc" = now()
-            WHERE "Id" = (
-                SELECT "Id" FROM documents."Documents"
-                WHERE "Status" = 'Pending' OR ("Status" = 'Processing' AND "ClaimedAtUtc" < now() - {_claimLifetime})
-                ORDER BY "UploadedAtUtc"
+            WITH next AS (
+                SELECT d."Id", d."TenantId" FROM documents."Documents" d
+                LEFT JOIN documents."Turns" t ON t."TenantId" = d."TenantId"
+                WHERE d."Status" = 'Pending' OR (d."Status" = 'Processing' AND (d."ClaimedBy" = {worker} OR d."ClaimedAtUtc" < now() - {_claimLifetime}))
+                ORDER BY t."LastTurnAtUtc" NULLS FIRST, d."UploadedAtUtc"
                 LIMIT 1
-                FOR UPDATE SKIP LOCKED)
-            RETURNING *
+                FOR UPDATE OF d SKIP LOCKED),
+            turn AS (
+                INSERT INTO documents."Turns" ("TenantId", "LastTurnAtUtc") SELECT "TenantId", clock_timestamp() FROM next
+                ON CONFLICT ("TenantId") DO UPDATE SET "LastTurnAtUtc" = EXCLUDED."LastTurnAtUtc")
+            UPDATE documents."Documents" d SET "Status" = 'Processing', "Attempts" = d."Attempts" + 1, "ClaimedAtUtc" = now(), "ClaimedBy" = {worker}
+            FROM next WHERE d."Id" = next."Id"
+            RETURNING d.*
             """).AsNoTracking().ToListAsync(cancellationToken)).SingleOrDefault();
 
     private async Task<WorkResult> ProcessAsync(DocumentRecord document, CancellationToken cancellationToken)

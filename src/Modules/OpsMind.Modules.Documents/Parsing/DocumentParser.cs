@@ -58,10 +58,18 @@ internal sealed class SectionList(CancellationToken cancellationToken)
 
     public IReadOnlyList<DocumentSection> Items => _items;
 
-    /// <summary>Adds the cleaned text, or nothing when it is blank.</summary>
+    /// <summary>Cleans the place and the text and adds them, or nothing when the text is blank. A heading must be part of the text.</summary>
     public void Add(SectionPlace place, string text)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        // Before cleaning, so that the work is bounded too.
+        text = text.Trim('\n');
+        _characters += text.Length;
+        if (_characters > MaxCharacters)
+        {
+            throw new ParsingException(DocumentFailure.TooLong);
+        }
 
         var clean = PlainText.Clean(text).Trim('\n');
         if (string.IsNullOrWhiteSpace(clean))
@@ -69,12 +77,12 @@ internal sealed class SectionList(CancellationToken cancellationToken)
             return;
         }
 
-        _characters += clean.Length;
-        if (_characters > MaxCharacters || _items.Count == MaxSections)
+        if (_items.Count == MaxSections)
         {
             throw new ParsingException(DocumentFailure.TooLong);
         }
 
-        _items.Add(new DocumentSection(_items.Count + 1, place, clean));
+        var heading = place.Heading is null ? null : PlainText.Clean(place.Heading).Replace('\n', ' ').Trim();
+        _items.Add(new DocumentSection(_items.Count + 1, place with { Heading = heading }, clean));
     }
 }

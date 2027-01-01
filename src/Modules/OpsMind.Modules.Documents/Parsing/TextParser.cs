@@ -51,7 +51,7 @@ internal static class TextParser
             {
                 sections.Add(new SectionPlace(Heading: heading), text.ToString());
                 text.Clear();
-                heading = PlainText.Clean(found);
+                heading = found;
             }
 
             text.Append(line).Append('\n');

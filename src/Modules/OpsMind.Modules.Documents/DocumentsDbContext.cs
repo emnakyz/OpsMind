@@ -34,6 +34,17 @@ internal sealed class DocumentRecord
     public int Attempts { get; init; }
 
     public DateTimeOffset? ClaimedAtUtc { get; init; }
+
+    /// <summary>The tag of the supervisor whose worker claimed the document.</summary>
+    public Guid? ClaimedBy { get; init; }
+}
+
+/// <summary>When the worker last took a document of the tenant. Apart from the documents, so that deleting them gives no advantage.</summary>
+internal sealed class TurnRecord
+{
+    public Guid TenantId { get; init; }
+
+    public DateTimeOffset LastTurnAtUtc { get; init; }
 }
 
 /// <summary>Apart from the document, so that lists never load files.</summary>
@@ -75,6 +86,8 @@ internal sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> op
 
     public DbSet<SectionRecord> Sections => Set<SectionRecord>();
 
+    public DbSet<TurnRecord> Turns => Set<TurnRecord>();
+
     // The history table lives in the schema of the module, so that modules migrate independently.
     public static void Configure(DbContextOptionsBuilder options, string? connectionString) =>
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", Schema));
@@ -93,6 +106,11 @@ internal sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> op
             document.Property(d => d.UploadedAtUtc).HasDefaultValueSql("now()");
             document.HasIndex(d => new { d.TenantId, d.Hash }).IsUnique();
             document.HasIndex(d => d.UploadedAtUtc).HasFilter("\"Status\" IN ('Pending', 'Processing')").HasDatabaseName("IX_Documents_Queue");
+        });
+        modelBuilder.Entity<TurnRecord>(turn =>
+        {
+            turn.HasKey(t => t.TenantId);
+            turn.Property(t => t.TenantId).ValueGeneratedNever();
         });
         modelBuilder.Entity<FileRecord>(file =>
         {

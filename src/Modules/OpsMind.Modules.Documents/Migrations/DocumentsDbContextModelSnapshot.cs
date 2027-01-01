@@ -34,6 +34,9 @@ namespace OpsMind.Modules.Documents.Migrations
                     b.Property<DateTimeOffset?>("ClaimedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("ClaimedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Failure")
                         .HasColumnType("text");
 
@@ -124,6 +127,19 @@ namespace OpsMind.Modules.Documents.Migrations
                     b.HasKey("DocumentId", "Number");
 
                     b.ToTable("Sections", "documents");
+                });
+
+            modelBuilder.Entity("OpsMind.Modules.Documents.TurnRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("LastTurnAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("Turns", "documents");
                 });
 
             modelBuilder.Entity("OpsMind.Modules.Documents.FileRecord", b =>

@@ -18,20 +18,19 @@ public static class OperatorCommands
           create-user --tenant <guid> --email <mail> --name <display name>
           process-documents [--once]
         The password of a user is read from standard input and needs at least 12 characters.
-        The processing of documents runs until it is stopped, or with --once until nothing is waiting. It ends with 3 when a file
-        blocks it and has to be started again then.
+        The processing of documents runs until it is stopped, or with --once until no document is left.
         The database comes from the setting ConnectionStrings:OpsMind.
         """;
 
-    private const string ProcessDocuments = "process-documents";
-    private const string Once = "--once";
+    public const string ProcessDocuments = "process-documents";
+    public const string Once = "--once";
 
     // Settings for the web server start with a dash or a slash, or have the form key=value.
     public static bool IsCommand(string[] args) => args is [{ Length: > 0 } first, ..] && first[0] is not ('-' or '/') && !first.Contains('=');
 
     /// <param name="args">The command and its options. An option with a colon in its name is a setting and overrides the configuration.</param>
     /// <param name="readPassword">Called only when a command needs a password.</param>
-    /// <returns>The exit code: 0 done, 1 refused, 2 wrong usage, 3 blocked by a document and to be started again.</returns>
+    /// <returns>The exit code: 0 done, 1 refused, 2 wrong usage. 3 comes only from the worker below the supervisor and means that a parser hangs.</returns>
     public static async Task<int> RunAsync(
         string[] args, Func<string?> readPassword, TextWriter output, TextWriter error, CancellationToken cancellationToken = default)
     {
@@ -82,23 +81,10 @@ public static class OperatorCommands
                 await output.WriteLineAsync("The user was created.");
                 return 0;
             },
-            ProcessDocuments when options.Count == 0 => async services =>
-            {
-                using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
-                using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
-                await output.WriteLineAsync("Processing documents.");
-
-                return await DocumentsModule.ProcessAsync(services, once, stop.Token)
-                    ? 0
-                    : await FailAsync(error, 3, "A document took too long and was given up. Start the command again for the others.");
-
-                void Stop(PosixSignalContext signal)
-                {
-                    signal.Cancel = true;
-                    stop.Cancel();
-                }
-            },
+            ProcessDocuments when options.Count == 0 => _ =>
+                UntilStoppedAsync(stop => WorkerSupervisor.RunAsync(once, settings, output, error, stop.Token), cancellationToken),
+            ProcessDocuments when options.Count == 1 && Guid.TryParse(options.GetValueOrDefault(WorkerSupervisor.WorkerOption), out var worker) => services =>
+                UntilStoppedAsync(stop => ProcessDocumentsAsync(services, once, worker, output, stop), cancellationToken),
             _ => null,
         };
 
@@ -124,6 +110,46 @@ public static class OperatorCommands
         {
             return await FailAsync(error, 1, reason);
         }
+    }
+
+    // Ctrl+C and the signal of a service manager or container end the work instead of the process.
+    private static async Task<int> UntilStoppedAsync(Func<CancellationTokenSource, Task<int>> work, CancellationToken cancellationToken)
+    {
+        // Not disposed: the thread that waits for the end of the input can still use it.
+        var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
+        using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
+        return await work(stop);
+
+        void Stop(PosixSignalContext signal)
+        {
+            signal.Cancel = true;
+            stop.Cancel();
+        }
+    }
+
+    /// <summary>The worker, a child of <see cref="WorkerSupervisor"/>.</summary>
+    private static async Task<int> ProcessDocumentsAsync(IServiceProvider services, bool once, Guid worker, TextWriter output, CancellationTokenSource stop)
+    {
+        new Thread(() =>
+        {
+            using var input = Console.OpenStandardInput();
+            while (input.ReadByte() >= 0)
+            {
+            }
+
+            stop.Cancel();
+
+            // Nobody may be left to end this process, so it does not rely on a clean end.
+            Thread.Sleep(WorkerSupervisor.StopGrace);
+            Environment.Exit(1);
+        }) { IsBackground = true }.Start();
+
+        await output.WriteLineAsync($"The worker started with a heap limit of {GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1024 * 1024)} MB.");
+        var finished = await DocumentsModule.ProcessAsync(
+            services, once, worker, document => output.WriteLine($"{WorkerSupervisor.ClaimMessage}{document}"), stop.Token);
+
+        return !finished ? 3 : once && stop.IsCancellationRequested ? 1 : 0;
     }
 
     /// <summary>Reads one line from standard input. A person who types it does not see it.</summary>

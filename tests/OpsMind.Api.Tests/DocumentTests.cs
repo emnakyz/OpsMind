@@ -1,8 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using OpsMind.BuildingBlocks;
+using OpsMind.Modules.Documents;
 using OpsMind.Modules.Documents.Tests;
 using static OpsMind.Api.Tests.DocumentRequests;
 
@@ -44,7 +51,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
         Assert.Equal("Pending", await api.StateOfAsync(cookie, id));
         Assert.Empty(await api.TextsOfAsync(cookie, id));
 
-        await ProcessAsync();
+        await postgres.ProcessDocumentsAsync();
 
         document = await api.GetDocumentAsync(cookie, id);
         Assert.Equal(("Ready", "tr", 1), (await api.StateOfAsync(cookie, id), document.GetProperty("language").GetString(), document.GetProperty("sections").GetInt32()));
@@ -65,7 +72,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
         await api.AddDocumentAsync(cookie, "scan.pdf", SampleFiles.Pdf(""));
         await api.AddDocumentAsync(cookie, "sheet.docx", SampleFiles.Zip(("xl/workbook.xml", "<workbook/>")));
         await api.AddDocumentAsync(cookie, "empty.txt", []);
-        await ProcessAsync();
+        await postgres.ProcessDocumentsAsync();
 
         Assert.Equal(
             ["empty.txt Failed NoText", "sheet.docx Failed Unreadable", "scan.pdf Failed NoText", "encrypted.pdf Failed Unreadable"],
@@ -77,16 +84,24 @@ public sealed class DocumentTests(PostgresFixture postgres)
     public async Task Same_file_is_stored_once_per_tenant()
     {
         await using var api = await postgres.StartApiAsync();
-        var cookie = await SignInToNewTenantAsync(api);
+        var tenant = await postgres.CreateTenantAsync();
+        var cookie = await api.SignInAsync(await postgres.CreateUserAsync(tenant));
         var content = "the same text"u8.ToArray();
 
-        // At once, because looking first and storing later would let both through.
-        var responses = await Task.WhenAll(Enumerable.Range(1, 5).Select(number => api.UploadAsync(cookie, $"copy {number}.txt", content)));
-        var bodies = await Task.WhenAll(responses.Select(response => response.Content.ReadAsStringAsync(Cancellation)));
+        // At once, because looking first and storing later would let both through. Below HTTP, which admits only two at a time.
+        var results = await Task.WhenAll(Enumerable.Range(1, 5).Select(async number =>
+        {
+            await using var scope = api.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<IDocuments>().UploadAsync(new TenantId(tenant), $"copy {number}.txt", content, Cancellation);
+        }));
+        using var again = await api.UploadAsync(cookie, "copy 6.txt", content);
+        var known = await again.Content.ReadAsStringAsync(Cancellation);
 
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Created], responses.Select(response => response.StatusCode).Order());
-        Assert.Equal($"[{Assert.Single(bodies.Distinct())}]", (await api.GetJsonAsync(Documents, cookie)).GetRawText());
-        Array.ForEach(responses, response => response.Dispose());
+        Assert.Single(results, result => result.Outcome == UploadOutcome.Created);
+        Assert.Equal(4, results.Count(result => result.Outcome == UploadOutcome.Exists));
+        Assert.Single(results.Select(result => result.Document).Distinct());
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal($"[{known}]", (await api.GetJsonAsync(Documents, cookie)).GetRawText());
 
         await api.AddDocumentAsync(await SignInToNewTenantAsync(api), "copy.txt", content);
     }
@@ -98,7 +113,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
         var owner = await SignInToNewTenantAsync(api);
         var stranger = await SignInToNewTenantAsync(api);
         var id = await api.AddDocumentAsync(owner, "plan.txt", "the plan"u8.ToArray());
-        await ProcessAsync();
+        await postgres.ProcessDocumentsAsync();
 
         Assert.Empty((await api.GetJsonAsync(Documents, stranger)).EnumerateArray());
         foreach (var (method, suffix) in new[] { (HttpMethod.Get, "/sections"), (HttpMethod.Delete, "") })
@@ -120,7 +135,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
         await using var api = await postgres.StartApiAsync();
         var cookie = await SignInToNewTenantAsync(api);
         var id = await api.AddDocumentAsync(cookie, "old.txt", "old text"u8.ToArray());
-        await ProcessAsync();
+        await postgres.ProcessDocumentsAsync();
 
         using var deleted = await api.SendAsync(HttpMethod.Delete, $"{Documents}/{id}", cookie);
         using var again = await api.SendAsync(HttpMethod.Delete, $"{Documents}/{id}", cookie);
@@ -140,6 +155,9 @@ public sealed class DocumentTests(PostgresFixture postgres)
     [InlineData("plan\0.txt")]
     [InlineData("plan\n.txt")]
     [InlineData("plan\u202Etxt.pdf")]
+    [InlineData("plan\u200B.txt")]
+    [InlineData("plan\U000E0041.txt")]
+    [InlineData("\uFFFE.txt")]
     public async Task Unusable_name_is_refused(string? name)
     {
         await using var api = await postgres.StartApiAsync();
@@ -204,7 +222,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, rawBelow.StatusCode);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, largeJson.StatusCode);
 
-        await ProcessAsync();
+        await postgres.ProcessDocumentsAsync();
         Assert.Equal("Failed TooLong", await api.StateOfAsync(cookie, id));
 
         static ByteArrayContent Raw(int length) => new(new byte[length]) { Headers = { ContentType = new("application/octet-stream") } };
@@ -250,6 +268,105 @@ public sealed class DocumentTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Largest_file_may_come_in_chunks()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var cookie = await SignInToNewTenantAsync(api);
+        var largest = new byte[DocumentsModule.MaxFileBytes];
+        Array.Fill(largest, (byte)'y');
+
+        using var accepted = await SendInChunksAsync(largest);
+        using var refused = await SendInChunksAsync([.. largest, (byte)'y']);
+        using var deleted = await api.SendAsync(HttpMethod.Delete, $"{Documents}/{(await accepted.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("id")}", cookie);
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.RequestEntityTooLarge), (accepted.StatusCode, refused.StatusCode));
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+
+        async Task<HttpResponseMessage> SendInChunksAsync(byte[] content)
+        {
+            using var request = UploadRequest(cookie, new StreamContent(new MemoryStream(content)));
+            request.Headers.TransferEncodingChunked = true;
+            return await api.Client.SendAsync(request, Cancellation);
+        }
+    }
+
+    [Fact]
+    public async Task Running_uploads_are_limited_per_tenant_and_in_total()
+    {
+        await using var api = await postgres.StartApiAsync();
+        using var release = new SemaphoreSlim(0);
+        var running = new List<Task<HttpResponseMessage>>();
+        var tenants = new List<string>();
+
+        for (var tenant = 1; tenant <= 3; tenant++)
+        {
+            tenants.Add(await SignInToNewTenantAsync(api));
+            await StartUploadAsync(tenants[^1]);
+            await StartUploadAsync(tenants[^1]);
+            if (tenant == 1)
+            {
+                using var third = await api.UploadAsync(tenants[0], "third.txt", "third"u8.ToArray());
+                Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+                Assert.StartsWith("Other files", await DetailOfAsync(third));
+            }
+        }
+
+        var other = await SignInToNewTenantAsync(api);
+        using (var seventh = await api.UploadAsync(other, "seventh.txt", "seventh"u8.ToArray(), "tr"))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, seventh.StatusCode);
+            Assert.StartsWith("Şu anda", await DetailOfAsync(seventh));
+        }
+
+        release.Release(running.Count);
+        foreach (var upload in running)
+        {
+            using var response = await upload;
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        await api.AddDocumentAsync(other, "seventh.txt", "seventh"u8.ToArray());
+
+        // Returns when the server reads the body: it asks for it only after the upload was admitted.
+        async Task StartUploadAsync(string cookie)
+        {
+            var body = new WaitingContent(release);
+            var request = UploadRequest(cookie, body);
+            request.Headers.ExpectContinue = true;
+            running.Add(api.Client.SendAsync(request, Cancellation));
+            await body.Started.WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
+        }
+    }
+
+    [Fact]
+    public async Task Slow_upload_is_ended()
+    {
+        MinDataRate? rate = null;
+        await using var api = await postgres.StartApiAsync(postgres.ConnectionString, ["--RateLimit:UploadSeconds", "1"], app => app.Use(async (context, next) =>
+        {
+            await next(context);
+            rate = context.Features.Get<IHttpMinRequestBodyDataRateFeature>()?.MinDataRate;
+        }));
+        var cookie = await SignInToNewTenantAsync(api);
+
+        // A plain socket, because HttpClient waits for the end of its own body before it shows the answer.
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, api.Client.BaseAddress!.Port, Cancellation);
+        await client.GetStream().WriteAsync(
+            Encoding.ASCII.GetBytes(
+                $"POST {Documents} HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: {cookie}\r\nX-File-Name: a.txt\r\nAccept-Language: en\r\n"
+                + "Content-Type: application/octet-stream\r\nContent-Length: 1000\r\n\r\nbegin"),
+            Cancellation);
+        using var reader = new StreamReader(client.GetStream());
+        var response = await reader.ReadToEndAsync(Cancellation).WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
+
+        Assert.StartsWith("HTTP/1.1 408", response);
+        Assert.Contains("The upload took too long", response);
+        // Kestrel enforces the rate; waiting for its grace period would only slow the tests down.
+        Assert.Equal((10 * 1024, TimeSpan.FromSeconds(10)), (rate!.BytesPerSecond, rate.GracePeriod));
+    }
+
+    [Fact]
     public async Task Log_contains_no_file_name_or_content()
     {
         var directory = Directory.CreateTempSubdirectory("opsmind-log-");
@@ -262,7 +379,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
             var cookie = await SignInToNewTenantAsync(api);
             var id = await api.AddDocumentAsync(cookie, "payroll-name.txt", "payroll-content"u8.ToArray());
             using var refused = await api.UploadAsync(cookie, "payroll-name.exe", "payroll-content"u8.ToArray());
-            await ProcessAsync();
+            await postgres.ProcessDocumentsAsync();
             Assert.Equal(["payroll-content"], await api.TextsOfAsync(cookie, id));
         }
 
@@ -291,10 +408,43 @@ public sealed class DocumentTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.ServiceUnavailable, await api.StatusOfAsync("/health/ready", cookie: null));
     }
 
+    private static HttpRequestMessage UploadRequest(string cookie, HttpContent content)
+    {
+        content.Headers.ContentType = new("application/octet-stream");
+        return new HttpRequestMessage(HttpMethod.Post, Documents)
+        {
+            Content = content,
+            Headers = { { "Cookie", cookie }, { "X-File-Name", "file.txt" }, { "Accept-Language", "en" } },
+        };
+    }
+
     private static async Task<string?> DetailOfAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("detail").GetString();
 
     private async Task<string> SignInToNewTenantAsync(RunningApi api) => await api.SignInAsync(await postgres.CreateUserAsync(await postgres.CreateTenantAsync()));
 
-    private Task ProcessAsync() => PostgresFixture.RunAsync(postgres.ConnectionString, "process-documents", "--once");
+    /// <summary>A body that is announced, started and then held back.</summary>
+    private sealed class WaitingContent(SemaphoreSlim release) : HttpContent
+    {
+        private static int _number;
+
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Started => _started.Task;
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.WriteAsync(Encoding.UTF8.GetBytes($"{Interlocked.Increment(ref _number):D8}"), Cancellation);
+            await stream.FlushAsync(Cancellation);
+            _started.SetResult();
+            await release.WaitAsync(Cancellation);
+            await stream.WriteAsync("end"u8.ToArray(), Cancellation);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 11;
+            return true;
+        }
+    }
 }

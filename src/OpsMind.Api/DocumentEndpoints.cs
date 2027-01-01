@@ -10,29 +10,58 @@ internal static class DocumentEndpoints
 {
     public const string UploadRateLimit = "upload";
 
+    // The limit of the server also counts the framing of a chunked body, so it is higher and the file is measured here.
+    private const int MaxBodyBytes = DocumentsModule.MaxFileBytes + (2 * 1024 * 1024);
+
     private const string Route = "/api/v1/documents";
 
     /// <param name="tenantOf">The tenant of the session. Never read the tenant from the request.</param>
     public static void MapDocumentEndpoints(this WebApplication app, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts)
     {
         var documents = app.MapGroup(Route);
+        var slots = UploadLimits.CreateSlots();
 
         documents.MapGet("/", (HttpContext context, IDocuments store, CancellationToken cancellationToken) => store.ListAsync(tenantOf(context), cancellationToken));
 
         documents.MapPost("/", async Task<Results<Created<DocumentInfo>, Ok<DocumentInfo>, ProblemHttpResult>> (
             Stream body, [FromHeader(Name = "X-File-Name")] string? fileName, HttpContext context, IDocuments store, CancellationToken cancellationToken) =>
         {
+            var tenant = tenantOf(context);
+            using var slot = slots.AttemptAcquire(tenant);
+            if (!slot.IsAcquired)
+            {
+                return Problem(ApiTexts.DocumentTooManyUploads, StatusCodes.Status429TooManyRequests);
+            }
+
+            if (context.Request.ContentLength > DocumentsModule.MaxFileBytes)
+            {
+                return Problem(ApiTexts.DocumentTooLarge, StatusCodes.Status413PayloadTooLarge);
+            }
+
+            UploadLimits.RequireMinDataRate(context);
             using var content = new MemoryStream();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(UploadLimits.MaxDuration(context));
             try
             {
-                await body.CopyToAsync(content, cancellationToken);
+                await body.CopyToAsync(content, deadline.Token);
             }
             catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
             {
                 return Problem(ApiTexts.DocumentTooLarge, StatusCodes.Status413PayloadTooLarge);
             }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested
+                && exception is (OperationCanceledException or BadHttpRequestException { StatusCode: StatusCodes.Status408RequestTimeout }))
+            {
+                return Problem(ApiTexts.DocumentTooSlow, StatusCodes.Status408RequestTimeout);
+            }
 
-            var result = await store.UploadAsync(tenantOf(context), Uri.UnescapeDataString(fileName ?? ""), content.ToArray(), cancellationToken);
+            if (content.Length > DocumentsModule.MaxFileBytes)
+            {
+                return Problem(ApiTexts.DocumentTooLarge, StatusCodes.Status413PayloadTooLarge);
+            }
+
+            var result = await store.UploadAsync(tenant, Uri.UnescapeDataString(fileName ?? ""), content.ToArray(), cancellationToken);
             return result.Outcome switch
             {
                 UploadOutcome.Created => TypedResults.Created((string?)null, result.Document),
@@ -43,7 +72,7 @@ internal static class DocumentEndpoints
             };
 
             ProblemHttpResult Problem(string key, int statusCode) => TypedResults.Problem(texts[context.GetLanguage()][key], statusCode: statusCode);
-        }).RequireRateLimiting(UploadRateLimit).WithMetadata(new RequestSizeLimitAttribute(DocumentsModule.MaxFileBytes));
+        }).RequireRateLimiting(UploadRateLimit).WithMetadata(new RequestSizeLimitAttribute(MaxBodyBytes));
 
         documents.MapGet("/{id:guid}/sections", async Task<Results<Ok<IReadOnlyList<DocumentSection>>, NotFound>> (
             Guid id, HttpContext context, IDocuments store, CancellationToken cancellationToken) =>

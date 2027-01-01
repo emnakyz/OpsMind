@@ -66,6 +66,13 @@ internal static class SampleFiles
             trailer += $" /ID [<00> <00>] /Encrypt << /Filter /Standard /V 1 /R 2 /Length 40 /P -4 /O <{value}> /U <{value}> >>";
         }
 
+        return Assemble(objects, trailer);
+
+        static string Stream(string content) => $"<< /Length {content.Length} >>\nstream\n{content}\nendstream";
+    }
+
+    private static byte[] Assemble(List<string> objects, string trailer)
+    {
         var file = new StringBuilder("%PDF-1.4\n");
         var offsets = new List<int>();
         for (var index = 0; index < objects.Count; index++)
@@ -79,8 +86,19 @@ internal static class SampleFiles
         offsets.ForEach(offset => file.Append(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n"));
         file.Append(CultureInfo.InvariantCulture, $"trailer\n<< {trailer} >>\nstartxref\n{table}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(file.ToString());
+    }
 
-        static string Stream(string content) => $"<< /Length {content.Length} >>\nstream\n{content}\nendstream";
+    /// <summary>A page tree whose every level holds only the next one. Following it needs more stack than a thread has.</summary>
+    public static byte[] DeepPdf(int depth)
+    {
+        List<string> objects = ["<< /Type /Catalog /Pages 2 0 R >>"];
+        for (var number = 2; number < depth; number++)
+        {
+            objects.Add($"<< /Type /Pages /Count 1 /Kids [{number + 1} 0 R]{(number == 2 ? "" : $" /Parent {number - 1} 0 R")} >>");
+        }
+
+        objects.Add($"<< /Type /Page /Parent {depth - 1} 0 R /MediaBox [0 0 595 842] >>");
+        return Assemble(objects, $"/Size {objects.Count + 1} /Root 1 0 R");
     }
 
     public static string Paragraph(string text, string? style = null) =>

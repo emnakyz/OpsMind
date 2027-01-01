@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Linq.Expressions;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Unicode;
 using Microsoft.EntityFrameworkCore;
 using OpsMind.BuildingBlocks;
@@ -22,14 +24,12 @@ internal sealed class DocumentStore(DocumentsDbContext database) : IDocuments
 
     public async Task<UploadResult> UploadAsync(TenantId tenant, string name, byte[] content, CancellationToken cancellationToken)
     {
-        // Composed letters: macOS sends "ş" as two characters.
-        name = name.Trim().Normalize();
-        if (!IsUsable(name))
+        if (FindUsableName(name) is not { } usableName)
         {
             return new UploadResult(UploadOutcome.InvalidName);
         }
 
-        if (FindKind(name, content) is not { } kind)
+        if (FindKind(usableName, content) is not { } kind)
         {
             return new UploadResult(UploadOutcome.UnsupportedType);
         }
@@ -51,7 +51,7 @@ internal sealed class DocumentStore(DocumentsDbContext database) : IDocuments
             return new UploadResult(UploadOutcome.QuotaExceeded);
         }
 
-        var document = new DocumentRecord { Id = Guid.NewGuid(), TenantId = tenant.Value, Name = name, Kind = kind, SizeBytes = content.Length, Hash = hash };
+        var document = new DocumentRecord { Id = Guid.NewGuid(), TenantId = tenant.Value, Name = usableName, Kind = kind, SizeBytes = content.Length, Hash = hash };
         database.Files.Add(new FileRecord { Document = document, Content = content });
         await database.SaveChangesAsync(cancellationToken);
         var created = await OfTenant(tenant).Where(stored => stored.Id == document.Id).Select(_toInfo).SingleAsync(cancellationToken);
@@ -79,9 +79,18 @@ internal sealed class DocumentStore(DocumentsDbContext database) : IDocuments
 
     private IQueryable<DocumentRecord> OfTenant(TenantId tenant) => database.Documents.Where(document => document.TenantId == tenant.Value);
 
-    // Characters that Clean removes could make a name look like another one.
-    private static bool IsUsable(string name) =>
-        name.Length is > 0 and <= MaxNameLength && !name.Any(character => character is '/' or '\\' || char.IsControl(character)) && PlainText.Clean(name) == name;
+    // Invisible characters could make a name look like another one. Composed, because macOS sends "ş" as two characters.
+    private static string? FindUsableName(string name)
+    {
+        if (name.EnumerateRunes().Any(rune => rune.Value is '/' or '\\' || (rune.Value & 0xFFFE) == 0xFFFE
+            || Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator))
+        {
+            return null;
+        }
+
+        name = PlainText.Clean(name).Trim();
+        return name.Length is > 0 and <= MaxNameLength ? name : null;
+    }
 
     // The name says what the user means, the content has to agree. Whether the file is intact is for the worker to find out.
     private static DocumentKind? FindKind(string name, ReadOnlySpan<byte> content)

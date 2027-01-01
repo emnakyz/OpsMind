@@ -119,7 +119,7 @@ internal sealed class DocxParser
                             {
                                 sections.Add(new SectionPlace(Heading: title), section.ToString());
                                 section.Clear();
-                                title = PlainText.Clean(text).ReplaceLineEndings(" ").Trim();
+                                title = text;
                             }
 
                             section.Append(text).Append(cellDepth == 0 ? '\n' : ' ');

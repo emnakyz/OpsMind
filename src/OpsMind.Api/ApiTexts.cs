@@ -8,6 +8,8 @@ internal static class ApiTexts
     public const string DocumentInvalidName = "document.invalid-name";
     public const string DocumentQuotaExceeded = "document.quota-exceeded";
     public const string DocumentTooLarge = "document.too-large";
+    public const string DocumentTooManyUploads = "document.too-many-uploads";
+    public const string DocumentTooSlow = "document.too-slow";
     public const string DocumentUnsupportedType = "document.unsupported-type";
     public const string InvalidMoment = "analysis.invalid-moment";
     public const string InvalidQuestion = "explanation.invalid-question";
@@ -18,7 +20,7 @@ internal static class ApiTexts
     public static IReadOnlyDictionary<Language, Texts> Load() =>
         Texts.LoadAll(typeof(ApiTexts).Assembly, new HashSet<string>
         {
-            DocumentInvalidName, DocumentQuotaExceeded, DocumentTooLarge, DocumentUnsupportedType,
+            DocumentInvalidName, DocumentQuotaExceeded, DocumentTooLarge, DocumentTooManyUploads, DocumentTooSlow, DocumentUnsupportedType,
             InvalidMoment, InvalidQuestion, ModelBusy, ModelUnavailable, SignInFailed,
         });
 }
