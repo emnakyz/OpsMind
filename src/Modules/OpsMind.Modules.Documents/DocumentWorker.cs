@@ -11,6 +11,7 @@ internal enum WorkResult
     OthersAtWork,
     Processed,
     ParserHangs,
+    ModelUnavailable,
 }
 
 internal sealed class DocumentWorker(DocumentsDbContext database)
@@ -135,9 +136,43 @@ internal sealed class DocumentWorker(DocumentsDbContext database)
             ToLine = section.Place.ToLine,
             Text = section.Text,
         }));
+        database.Chunks.AddRange(parsed.Sections.SelectMany(section => ChunksOf(document, section.Number, section.Place.Heading, section.Text, parsed.Language)));
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+
+    /// <summary>Gives documents that were ready before there were chunks theirs. Does nothing for the others.</summary>
+    public async Task AddMissingChunksAsync(CancellationToken cancellationToken)
+    {
+        var documents = await database.Documents
+            .Where(d => d.Status == DocumentStatus.Ready && !database.Chunks.Any(chunk => chunk.DocumentId == d.Id)).Select(d => d.Id).ToListAsync(cancellationToken);
+        foreach (var id in documents)
+        {
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            // Waits for a worker that replaces the text, and looks again after that.
+            var document = (await database.Documents.FromSql($"""SELECT * FROM documents."Documents" WHERE "Id" = {id} FOR UPDATE""").AsNoTracking().ToListAsync(cancellationToken)).SingleOrDefault();
+            if (document?.Status == DocumentStatus.Ready && !await database.Chunks.AnyAsync(chunk => chunk.DocumentId == id, cancellationToken))
+            {
+                var sections = await database.Sections.AsNoTracking().Where(section => section.DocumentId == id).OrderBy(section => section.Number).ToListAsync(cancellationToken);
+                database.Chunks.AddRange(sections.SelectMany(section => ChunksOf(document, section.Number, section.Heading, section.Text, document.Language)));
+                await database.SaveChangesAsync(cancellationToken);
+                database.ChangeTracker.Clear();
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+    }
+
+    private static IEnumerable<ChunkRecord> ChunksOf(DocumentRecord document, int section, string? heading, string text, string? language) =>
+        Chunker.Split(text, heading).Select((part, index) => new ChunkRecord
+        {
+            DocumentId = document.Id,
+            SectionNumber = section,
+            Number = index + 1,
+            Context = index == 0 || string.IsNullOrEmpty(heading) ? document.Name : $"{document.Name}\n{heading}", // The first part starts with the heading.
+            Text = part,
+            Language = language,
+        });
 
     private async Task FailAsync(DocumentRecord document, DocumentFailure failure, CancellationToken cancellationToken)
     {

@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Net.Http.Headers;
 using OpsMind.BuildingBlocks;
-using OpsMind.Modules.AiOrchestration;
 using OpsMind.Modules.Incidents;
 using Serilog;
 using Serilog.Events;
@@ -38,7 +37,7 @@ public static class ApiHost
         builder.Services.AddHealthChecks();
         builder.Services.AddRateLimiter(ConfigureRateLimiter);
         builder.Services.AddIncidentsModule();
-        var explanations = builder.Services.AddAiOrchestrationModule(builder.Configuration);
+        var explanations = DocumentEmbedder.AddModels(builder.Services, builder.Configuration);
 
         var connectionString = Accounts.FindConnectionString(builder.Configuration);
         if (connectionString is not null)
@@ -113,6 +112,7 @@ public static class ApiHost
         if (connectionString is not null)
         {
             app.MapDocumentEndpoints(getTenant, texts);
+            app.MapSearchEndpoint(getTenant, texts);
         }
 
         if (explanations)
@@ -155,6 +155,7 @@ public static class ApiHost
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, IPAddress>(context => PerAddress(context, "RateLimit:PermitsPerMinute", 300));
         options.AddPolicy(ExplanationEndpoints.RateLimit, context => PerAddress(context, "RateLimit:ExplanationsPerMinute", 10));
         options.AddPolicy(DocumentEndpoints.UploadRateLimit, context => PerAddress(context, "RateLimit:UploadsPerMinute", 30));
+        options.AddPolicy(SearchEndpoint.RateLimit, context => PerAddress(context, "RateLimit:SearchesPerMinute", 30));
         options.AddPolicy(SessionEndpoints.SignInRateLimit, context => PerAddress(context, "RateLimit:SignInsPerMinute", 10));
     }
 

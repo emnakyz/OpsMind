@@ -44,6 +44,17 @@ public sealed class ModeTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Demo_has_no_search()
+    {
+        await using var model = await FakeModel.StartAsync();
+        await using var api = await RunningApi.StartAsync(null, model.EmbeddingSettings());
+
+        using var response = await api.Client.PostAsJsonAsync("/api/v1/search", new { query = "anything" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("  ")]

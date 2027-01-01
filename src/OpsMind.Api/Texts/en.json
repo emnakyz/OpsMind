@@ -9,5 +9,6 @@
   "explanation.invalid-question": "The question cannot be empty and can have at most 300 characters.",
   "explanation.model-busy": "The language model is answering other questions. Try again in a moment.",
   "explanation.model-unavailable": "The language model cannot be reached. The analysis is not affected.",
+  "search.invalid-query": "The search cannot be empty and can have at most 300 characters.",
   "session.sign-in-failed": "Sign-in failed. Check your e-mail address and password, or try again later."
 }

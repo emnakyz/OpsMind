@@ -13,6 +13,7 @@ internal static class ApiTexts
     public const string DocumentUnsupportedType = "document.unsupported-type";
     public const string InvalidMoment = "analysis.invalid-moment";
     public const string InvalidQuestion = "explanation.invalid-question";
+    public const string InvalidSearch = "search.invalid-query";
     public const string ModelBusy = "explanation.model-busy";
     public const string ModelUnavailable = "explanation.model-unavailable";
     public const string SignInFailed = "session.sign-in-failed";
@@ -21,6 +22,6 @@ internal static class ApiTexts
         Texts.LoadAll(typeof(ApiTexts).Assembly, new HashSet<string>
         {
             DocumentInvalidName, DocumentQuotaExceeded, DocumentTooLarge, DocumentTooManyUploads, DocumentTooSlow, DocumentUnsupportedType,
-            InvalidMoment, InvalidQuestion, ModelBusy, ModelUnavailable, SignInFailed,
+            InvalidMoment, InvalidQuestion, InvalidSearch, ModelBusy, ModelUnavailable, SignInFailed,
         });
 }

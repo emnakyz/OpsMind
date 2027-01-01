@@ -19,7 +19,7 @@ public static class OperatorCommands
           process-documents [--once]
         The password of a user is read from standard input and needs at least 12 characters.
         The processing of documents runs until it is stopped, or with --once until no document is left.
-        The database comes from the setting ConnectionStrings:OpsMind.
+        The database comes from the setting ConnectionStrings:OpsMind. Documents can be found by meaning when Ai:Endpoint and Ai:EmbeddingModel are set.
         """;
 
     public const string ProcessDocuments = "process-documents";
@@ -99,6 +99,14 @@ public static class OperatorCommands
         Accounts.AddModules(
             builder.Services,
             Accounts.FindConnectionString(builder.Configuration) ?? throw new InvalidOperationException("ConnectionStrings:OpsMind is not set."));
+
+        if (args[0] == ProcessDocuments)
+        {
+            DocumentEmbedder.AddModels(builder.Services, builder.Configuration);
+
+            // Otherwise nobody learns why documents are not found by meaning.
+            builder.Logging.AddSimpleConsole(console => console.SingleLine = true).SetMinimumLevel(LogLevel.Warning);
+        }
 
         await using var app = builder.Build();
         await using var scope = app.Services.CreateAsyncScope();
