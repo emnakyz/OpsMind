@@ -73,7 +73,8 @@ internal static class WorkerSupervisor
     {
         // Started as "OpsMind.Api" or as "dotnet OpsMind.Api.dll". Inside a test it is neither, and "dotnet" comes from the path.
         var own = Environment.ProcessPath!;
-        var name = Path.GetFileNameWithoutExtension(own);
+        // Programs have an extension on Windows only. Elsewhere the last part of "OpsMind.Api" would be taken for one.
+        var name = OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(own) : Path.GetFileName(own);
         var start = name == Program
             ? new ProcessStartInfo(own)
             : new ProcessStartInfo(name == "dotnet" ? own : "dotnet", [typeof(WorkerSupervisor).Assembly.Location]);
