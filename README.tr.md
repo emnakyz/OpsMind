@@ -30,13 +30,14 @@ içine karışmadan görürsünüz.
 | Incident Replay ekranı | Seçilen her an için etkileşimli zaman çizelgesi, kanıtlar, hipotezler ve sonraki adımlar. Klavye ve dokunmatik kullanım, açık ve koyu tema | Çalışıyor (demo verisi) |
 | Incident Replay API'si | Zaman çizelgesi, seçilen ana ait analiz, dönüm noktaları ve geçmişteki benzer olaylar. Kural tabanlıdır: dil modeli çağırmaz ve iki neden tanır | Çalışıyor (demo verisi) |
 | Bir ana dair sorular (deneysel) | Kendi bilgisayarınızdaki bir dil modeli, bilinen kanıtlardan yanıt verir. Her yanıt denetlenir, denetlenmemiş metin gösterilmez. Varsayılan olarak kapalıdır | Çalışıyor (v0.1.0 sonrası) |
+| Belge yükleme | PDF, DOCX, Markdown, metin ve log dosyaları; sayfa, başlık veya satır aralığı belli metin bölümlerine dönüşür. Ayrı bir süreç işler. Yalnızca API, hesap gerektirir | Çalışıyor (v0.1.0 sonrası) |
 | Hesaplar ve kiracı izolasyonu | Sunucu taraflı oturumla giriş, hesap kilitleme, operatörün oluşturduğu hesap ve kiracılar. Demoda kapalıdır | Çalışıyor (v0.1.0 sonrası) |
 | API sunucusu | Sağlık kontrolü uç noktaları, yapılandırılmış loglar, OpenAPI belgesi, istek hızı sınırı, istek gövdesi boyut sınırı, güvenlik başlıkları | Çalışıyor |
 | Modül sınırları | Bir modül başka bir modüle bağımlı olduğunda veya yeni bir proje denetimlerin dışında kaldığında başarısız olan mimari testler | Çalışıyor |
 | Derleme kuralları | Sabitlenmiş SDK, merkezi paket sürümleri, hata sayılan uyarılar, restore sırasında NuGet güvenlik açığı denetimi | Çalışıyor |
 | Sürekli entegrasyon | Debug ve Release yapılandırmalarında derleme ve test, uçtan uca testler, NuGet ve npm denetimi, tüm Git geçmişinde gizli bilgi taraması | Çalışıyor |
 | Dil desteği | Arayüz, API ve analiz metinleri. Varsayılan dil Türkçe, eksiksiz İngilizce desteği | Çalışıyor |
-| Bilgi tabanı | Belgelerin içeri alınması, bilgi getirme (retrieval), kaynak gösteren yanıtlar | Planlandı (M4-M6) |
+| Belgelerde arama ve yanıt | Türkçe ve İngilizce belgelerde birlikte arama, kaynak gösteren yanıtlar | Planlandı (M5-M7) |
 | Değerlendirme | Referans veri kümesi (golden dataset), kaynağa dayanma (groundedness) ve kaynak gösterme metrikleri | Planlandı (M8) |
 | Model destekli olay analizi | Önceliklendirme (triage), teşhis, aksiyon planları | Planlandı (M9) |
 | Araçlar ve onaylar | Yan etkisi olan araç çağrıları ancak insan onayından sonra çalışır | Planlandı (M10) |
@@ -58,33 +59,39 @@ flowchart TB
         ai["AI Orchestration<br/>(mevcut, isteğe bağlı)"]
         identity["Identity<br/>(mevcut)"]
         tenancy["Tenancy<br/>(mevcut)"]
-        later["Knowledge, Documents, Retrieval,<br/>Approvals ve diğerleri<br/>(planlandı)"]
+        docs["Documents<br/>(mevcut)"]
+        later["Knowledge, Retrieval,<br/>Approvals ve diğerleri<br/>(planlandı)"]
     end
 
     bb["BuildingBlocks<br/>(mevcut)"]
-    workers["Belge işleme ve otomasyon worker'ları<br/>(planlandı)"]
-    db["PostgreSQL + pgvector<br/>(hesaplar ve kiracılar)"]
-    infra["Redis, RabbitMQ,<br/>nesne depolama<br/>(planlandı)"]
+    worker["Belge işleme worker'ı<br/>(mevcut, ayrı süreç)"]
+    workers["Otomasyon worker'ı<br/>(planlandı)"]
+    db["PostgreSQL + pgvector<br/>(hesaplar, kiracılar, belgeler)"]
+    infra["Redis ve diğer servisler<br/>(ihtiyaç doğunca)"]
 
     web --> api
     api --> incidents
     api --> ai
+    api --> docs
     api --> identity
     api --> tenancy
     api -.-> later
+    worker --> docs
     workers -.-> modules
     ai --> bb
+    docs --> bb
     identity --> bb
     tenancy --> bb
     incidents --> bb
     later -.-> bb
+    docs --> db
     identity --> db
     tenancy --> db
     modules -.-> infra
 
     classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
     classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
-    class bb,ai,identity,tenancy,api,incidents,web,db exists
+    class bb,ai,docs,worker,identity,tenancy,api,incidents,web,db exists
     class later,workers,infra planned
 ```
 
@@ -100,6 +107,7 @@ Bu tercihlerin gerekçeleri [mimari karar kayıtlarında](docs/adr/README.md) (�
 - [0006: Türkçe varsayılan, İngilizce tam destek](docs/adr/0006-languages.md)
 - [0007: Hesaplar, oturumlar ve kiracı izolasyonu](docs/adr/0007-identity-and-tenancy.md)
 - [0008: Dil modeli açıklar, kurallar karar verir](docs/adr/0008-explanations-by-a-language-model.md)
+- [0009: Mesaj kuyruğu ve nesne depolama olmadan belge işleme](docs/adr/0009-document-ingestion.md)
 
 ## Demoyu deneyin
 
@@ -158,6 +166,25 @@ dotnet run --project src/OpsMind.Api
 
 `create-user` en az 12 karakterlik bir parola sorar. Yukarıdaki kiracı, sentetik demo olaylarının sahibidir. Oturumların
 ve izolasyonun nasıl çalıştığı [ADR 0007](docs/adr/0007-identity-and-tenancy.md)'de (İngilizce) açıklanıyor.
+
+### Belgeler
+
+Hesaplarla çalışırken API üzerinden belge yükleyebilirsiniz. İkinci bir süreç bunları metne dönüştürür. Yüklenen dosyalar
+güvenilmez kabul edilir, bu yüzden API'nin içinde hiç açılmaz ([ADR 0009](docs/adr/0009-document-ingestion.md),
+İngilizce):
+
+```powershell
+dotnet run --project src/OpsMind.Api -- process-documents   # aynı ayarlarla ikinci bir pencerede
+```
+
+| İstek | Ne yapar |
+|---|---|
+| `POST /api/v1/documents` | En fazla 20 MB'lık dosya yükler: ham gövde, `application/octet-stream`, ad `X-File-Name` başlığında |
+| `GET /api/v1/documents` | Kiracının belgelerini durumlarıyla listeler |
+| `GET /api/v1/documents/{id}/sections` | Çıkarılan metni yerleriyle verir |
+| `DELETE /api/v1/documents/{id}` | Dosyayı ve metnini siler |
+
+Denemek için uydurma belgeler [`docs/samples`](docs/samples/) klasöründe. Metin içermeyen taranmış PDF'ler henüz okunamıyor.
 
 ## Yerel bir dil modeline soru sorun
 

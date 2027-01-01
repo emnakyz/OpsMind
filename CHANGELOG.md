@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Document upload through the API for PDF, DOCX, Markdown, text and log files, and the command `process-documents` that
+  turns them into text.
 - Questions about a moment of an incident, answered by an optional local language model. Every answer is checked against
   the evidence before it is shown.
 - Accounts mode with PostgreSQL: sign-in, server-side sessions, lockout, and isolation of every tenant's incidents.

@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using OpsMind.Modules.Documents;
 using Testcontainers.PostgreSql;
 
 namespace OpsMind.Api.Tests;
@@ -39,12 +41,12 @@ public sealed partial class PostgresFixture : IAsyncLifetime
         _keys.Delete(recursive: true);
     }
 
-    /// <summary>The host with accounts, in Production unless the arguments say otherwise. The sign-in limit is out of the way unless a test sets it.</summary>
+    /// <summary>The host with accounts, in Production unless the arguments say otherwise. The limits for sign-ins and uploads are out of the way unless a test sets them.</summary>
     internal Task<RunningApi> StartApiAsync(params string[] args) => StartApiAsync(ConnectionString, args);
 
     internal Task<RunningApi> StartApiAsync(string connectionString, string[] args, Action<WebApplication>? configure = null) => RunningApi.StartAsync(
         configure,
-        ["--ConnectionStrings:OpsMind", connectionString, "--DataProtection:KeysDirectory", _keys.FullName, "--RateLimit:SignInsPerMinute", "1000", .. args]);
+        ["--ConnectionStrings:OpsMind", connectionString, "--DataProtection:KeysDirectory", _keys.FullName, "--RateLimit:SignInsPerMinute", "1000", "--RateLimit:UploadsPerMinute", "1000", .. args]);
 
     /// <summary>Creates a user with <see cref="Password"/> and returns the e-mail address.</summary>
     public async Task<string> CreateUserAsync(Guid tenant)
@@ -59,6 +61,20 @@ public sealed partial class PostgresFixture : IAsyncLifetime
         var id = Guid.NewGuid();
         await RunAsync(ConnectionString, "create-tenant", "--id", id.ToString(), "--name", "Temporary tenant");
         return id;
+    }
+
+    /// <summary>Processes what is waiting, for all tenants, inside this process. Documents in the hands of another worker stay there.</summary>
+    public async Task ProcessDocumentsAsync()
+    {
+        var options = new DbContextOptionsBuilder<DocumentsDbContext>();
+        DocumentsDbContext.Configure(options, ConnectionString);
+        WorkResult result;
+        do
+        {
+            await using var database = new DocumentsDbContext(options.Options);
+            result = await new DocumentWorker(database).ProcessNextAsync(Guid.NewGuid(), _ => { }, TestContext.Current.CancellationToken);
+        }
+        while (result == WorkResult.Processed);
     }
 
     /// <summary>Creates an empty database next to the shared one and returns its connection string.</summary>

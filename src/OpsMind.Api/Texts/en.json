@@ -1,5 +1,11 @@
 {
   "analysis.invalid-moment": "The query parameter 'at' must be an ISO 8601 timestamp with an offset.",
+  "document.invalid-name": "The file name is missing or cannot be used. It can have at most 255 characters and no slashes or control characters.",
+  "document.quota-exceeded": "There is no room for more documents. Delete documents that are no longer needed.",
+  "document.too-large": "The file is larger than 20 MB.",
+  "document.too-many-uploads": "Other files are being uploaded right now. Try again in a moment.",
+  "document.too-slow": "The upload took too long and was stopped. Check the connection and try again.",
+  "document.unsupported-type": "Only PDF, DOCX, Markdown, text and log files are supported, and the content must match the file name. Text must be UTF-8.",
   "explanation.invalid-question": "The question cannot be empty and can have at most 300 characters.",
   "explanation.model-busy": "The language model is answering other questions. Try again in a moment.",
   "explanation.model-unavailable": "The language model cannot be reached. The analysis is not affected.",

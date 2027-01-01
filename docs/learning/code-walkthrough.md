@@ -147,3 +147,12 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
     kanıtları listeletmek sonucu 11'e çıkardı.
   - Yerel adrese giden istek `HTTP_PROXY` üzerinden dışarı çıkabiliyordu; bağımsız güvenlik incelemesi buldu.
 - **Bilinen sınırlar:** Denetim yanlış yorumu yakalayamaz. Ölçüm tek olayda 20 soruyla yapıldı.
+
+### M4 — Belge yükleme (ADR 0009)
+- **Önemli dosyalar:** `Documents` modülünde `DocumentStore.cs`, `DocumentWorker.cs` ve `Parsing/`; `DocumentEndpoints.cs`.
+- **Kod akışı:** Yükleme belgeyi, baytlarını ve `Pending` durumunu tek transaction'da yazar. `process-documents` süreci
+  `FOR UPDATE SKIP LOCKED` ile sıradakini alır, metne çevirir ve bölümleri tek transaction'da değiştirir.
+- **Karar ve gerekçe:** RabbitMQ ve MinIO yerine PostgreSQL. Tek sistem olunca outbox'a gerek kalmaz; tek makinede iki servis
+  daha çalıştırmanın bellek ve bakım yükü yoktur.
+- **Tuzaklar:** Deneme sayısı ayrıştırmadan önce yazılır, yoksa süreci çökerten dosya sonsuza dek denenir. DOCX'in açılmış
+  boyutu arşivin söylediğinden değil, gerçekten çıkan bayttan sayılır.

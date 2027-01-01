@@ -38,6 +38,8 @@ public sealed class OperatorCommandTests(PostgresFixture postgres)
     [Theory]
     [InlineData("drop-everything")]
     [InlineData("migrate", "--force", "yes")]
+    [InlineData("migrate", "--once")]
+    [InlineData("process-documents", "--all", "yes")]
     [InlineData("create-tenant", "--id", "6f0f3b52-7c1e-4d0a-9a55-2f6c1b7e4d10")]
     [InlineData("create-tenant", "--id", "00000000-0000-0000-0000-000000000000", "--name", "Acme")]
     [InlineData("create-tenant", "--id", "not-a-guid", "--name", "Acme")]

@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\OpsMind.Modules.Documents.Tests\SampleFiles.cs" LinkBase="Support" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\OpsMind.Api\OpsMind.Api.csproj" />
   </ItemGroup>
 

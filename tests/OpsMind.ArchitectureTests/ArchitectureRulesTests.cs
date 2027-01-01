@@ -86,10 +86,16 @@ public sealed class ArchitectureRulesTests
         }
     }
 
-    // Accounts and tenants are security boundaries: a new public type there is a decision, not an accident.
+    // Accounts and tenants are security boundaries, and documents are untrusted: a new public type there is a decision, not an accident.
     [Fact]
-    public void Identity_and_Tenancy_expose_only_their_contracts()
+    public void Modules_with_a_database_expose_only_their_contracts()
     {
+        Assert.Equal(
+            [
+                "AssemblyMarker", "DocumentFailure", "DocumentInfo", "DocumentKind", "DocumentSection", "DocumentStatus", "DocumentsModule",
+                "IDocuments", "SectionPlace", "UploadOutcome", "UploadResult",
+            ],
+            PublicTypesOf(ArchitectureModel.DocumentsAssembly));
         Assert.Equal(["Account", "AssemblyMarker", "IAccounts", "IdentityModule"], PublicTypesOf(ArchitectureModel.IdentityAssembly));
         Assert.Equal(["AssemblyMarker", "ITenants", "TenancyModule"], PublicTypesOf(ArchitectureModel.TenancyAssembly));
 

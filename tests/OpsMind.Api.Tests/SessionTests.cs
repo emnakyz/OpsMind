@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -64,12 +65,16 @@ public sealed class SessionTests(PostgresFixture postgres)
             item => $"{item.Method} /{item.Endpoint.RoutePattern.RawText!.TrimStart('/')}");
 
         Assert.Equal(_anonymousEndpoints, names[true].Order(StringComparer.Ordinal));
-        Assert.NotEmpty(names[false]);
+        Assert.Superset(
+            new HashSet<string> { "GET /api/v1/documents/", "POST /api/v1/documents/", "GET /api/v1/documents/{id:guid}/sections", "DELETE /api/v1/documents/{id:guid}" },
+            names[false].ToHashSet());
 
         foreach (var name in names[false])
         {
             var parts = name.Split(' ');
-            using var response = await api.SendAsync(new HttpMethod(parts[0]), parts[1].Replace("{id}", "INC-2041"));
+            using var upload = new ByteArrayContent([]) { Headers = { ContentType = new MediaTypeHeaderValue("application/octet-stream") } };
+            using var response = await api.SendAsync(
+                new HttpMethod(parts[0]), parts[1].Replace("{id}", "INC-2041").Replace("{id:guid}", Guid.NewGuid().ToString()), content: parts[0] == "POST" ? upload : null);
 
             Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{name} answered {response.StatusCode}.");
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);

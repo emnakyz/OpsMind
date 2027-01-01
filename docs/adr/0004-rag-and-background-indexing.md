@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-05
+- Changed by [0009](0009-document-ingestion.md): ingestion uses PostgreSQL instead of RabbitMQ and an outbox
 
 ## Context
 

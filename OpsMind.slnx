@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/OpsMind.Modules.AiOrchestration/OpsMind.Modules.AiOrchestration.csproj" />
+    <Project Path="src/Modules/OpsMind.Modules.Documents/OpsMind.Modules.Documents.csproj" />
     <Project Path="src/Modules/OpsMind.Modules.Identity/OpsMind.Modules.Identity.csproj" />
     <Project Path="src/Modules/OpsMind.Modules.Incidents/OpsMind.Modules.Incidents.csproj" />
     <Project Path="src/Modules/OpsMind.Modules.Tenancy/OpsMind.Modules.Tenancy.csproj" />
@@ -13,6 +14,7 @@
     <Project Path="tests/OpsMind.Api.Tests/OpsMind.Api.Tests.csproj" />
     <Project Path="tests/OpsMind.ArchitectureTests/OpsMind.ArchitectureTests.csproj" />
     <Project Path="tests/OpsMind.Modules.AiOrchestration.Tests/OpsMind.Modules.AiOrchestration.Tests.csproj" />
+    <Project Path="tests/OpsMind.Modules.Documents.Tests/OpsMind.Modules.Documents.Tests.csproj" />
     <Project Path="tests/OpsMind.Modules.Incidents.Tests/OpsMind.Modules.Incidents.Tests.csproj" />
   </Folder>
 </Solution>
