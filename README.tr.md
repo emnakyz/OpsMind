@@ -177,6 +177,8 @@ güvenilmez kabul edilir, bu yüzden API'nin içinde hiç açılmaz ([ADR 0009](
 dotnet run --project src/OpsMind.Api -- process-documents   # aynı ayarlarla ikinci bir pencerede
 ```
 
+Bir dosya işleyiciyi çökertirse komut onu yeniden başlatır. Güncellemeden sonra önce `migrate` komutunu yeniden çalıştırın.
+
 | İstek | Ne yapar |
 |---|---|
 | `POST /api/v1/documents` | En fazla 20 MB'lık dosya yükler: ham gövde, `application/octet-stream`, ad `X-File-Name` başlığında |

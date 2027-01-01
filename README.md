@@ -174,6 +174,8 @@ they are never opened inside the API ([ADR 0009](docs/adr/0009-document-ingestio
 dotnet run --project src/OpsMind.Api -- process-documents   # in a second window with the same settings
 ```
 
+The command restarts its worker when a file crashes it. After an update, run `migrate` again first.
+
 | Request | Does |
 |---|---|
 | `POST /api/v1/documents` | Uploads a file of up to 20 MB: raw body, `application/octet-stream`, name in the header `X-File-Name` |
