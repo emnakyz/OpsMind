@@ -11,10 +11,11 @@ Milestone M4 lets a tenant upload PDF, DOCX, Markdown, text and log files, and t
 ## Decision
 
 - **PostgreSQL is the queue and the store.** An upload writes the document, its bytes and its pending state in one transaction. A worker claims the next document with `FOR UPDATE SKIP LOCKED`. Without a second system there is nothing to keep in step, so no outbox is needed.
-- **A separate worker process parses.** It is the same program, started with the command `process-documents` (ADR 0001 planned the process). A crash or an exhausted memory never affects the API. The attempt is counted before parsing starts, so a file that kills the worker is given up after three attempts instead of being retried forever.
+- **A separate worker process parses.** It is the same program, started with the command `process-documents` (ADR 0001 planned the process). A crash or an exhausted memory never affects the API. The attempt is counted before parsing starts, so a file that kills the worker is given up after three attempts instead of being retried forever. The command supervises itself: a small parent process starts the worker with a memory limit of 768 MB and replaces it when it ends.
+- **Tenants take turns.** The tenant whose last turn is longest ago goes first, so a large upload of one never holds up the others for more than one document.
 - **The same file is stored once per tenant,** recognized by its SHA-256 hash. Uploading it again returns the existing document. Processing a document again replaces its text and never adds to it.
 - **The content decides the type,** not only the file name: the signature of the file must match one of the supported types, and text must be valid UTF-8.
-- **Limits:** 20 MB per file, 2,000 pages, 50 MB of unpacked DOCX text, 5 million characters of extracted text, two minutes per document, 500 documents and 1 GB per tenant.
+- **Limits:** 20 MB per file, 2,000 pages, 50 MB of unpacked DOCX text, 5 million characters and 10,000 sections of extracted text, two minutes per document, 500 documents and 1 GB per tenant, two uploads at a time per tenant and six in total.
 - **The result is sections** with a place a reader can find again: a page, a heading or a line range. Citations in M6 point to them.
 - **The language is detected** (Turkish or English) and stored, as ADR 0006 requires.
 - **Uploads are raw bodies,** not HTML forms: a cross-site form cannot send `application/octet-stream`, so the protection of ADR 0007 also covers them.

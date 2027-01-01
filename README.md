@@ -29,13 +29,14 @@ so you can see what could have been known at each moment, without hindsight.
 | Incident Replay screen | Interactive timeline, evidence, hypotheses and next steps for any moment. Keyboard and touch, light and dark | Working (demo data) |
 | Incident Replay API | Timeline, analysis as of any moment, turning points and similar past incidents. Rule-based: it does not call a language model and knows two causes | Working (demo data) |
 | Questions about a moment (experimental) | A language model on your own computer answers from the known evidence. Every answer is checked, and unchecked text is never shown. Off by default | Working (after v0.1.0) |
+| Document upload | PDF, DOCX, Markdown, text and log files become sections of text with a page, heading or line range, processed by a separate worker. API only, needs accounts | Working (after v0.1.0) |
 | Accounts and tenant isolation | Sign-in with a server-side session, lockout, accounts and tenants created by an operator. Off in the demo | Working (after v0.1.0) |
 | API host | Health endpoints, structured logs, OpenAPI document, rate limit, body size limit, security headers | Working |
 | Module boundaries | Architecture tests that fail when a module depends on another module, or when a new project is left out of the checks | Working |
 | Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
 | Continuous integration | Build and test in Debug and Release, end-to-end tests, NuGet and npm audit, secret scan of the full history | Working |
 | Language support | Interface, API and analysis texts. Turkish by default, English in full | Working |
-| Knowledge base | Document ingestion, retrieval, answers with citations | Planned (M4 to M6) |
+| Search and answers from documents | Retrieval across Turkish and English documents, answers with citations | Planned (M5 to M7) |
 | Evaluation | Golden dataset, groundedness and citation metrics | Planned (M8) |
 | Model-assisted incident analysis | Triage, diagnostic reasoning, action plans | Planned (M9) |
 | Tools and approvals | Tool calls with side effects run only after human approval | Planned (M10) |
@@ -57,33 +58,39 @@ flowchart TB
         ai["AI Orchestration<br/>(exists, optional)"]
         identity["Identity<br/>(exists)"]
         tenancy["Tenancy<br/>(exists)"]
-        later["Knowledge, Documents, Retrieval,<br/>Approvals and others<br/>(planned)"]
+        docs["Documents<br/>(exists)"]
+        later["Knowledge, Retrieval,<br/>Approvals and others<br/>(planned)"]
     end
 
     bb["BuildingBlocks<br/>(exists)"]
-    workers["Ingestion and automation workers<br/>(planned)"]
-    db["PostgreSQL + pgvector<br/>(accounts and tenants)"]
-    infra["Redis, RabbitMQ,<br/>object storage<br/>(planned)"]
+    worker["Ingestion worker<br/>(exists, own process)"]
+    workers["Automation worker<br/>(planned)"]
+    db["PostgreSQL + pgvector<br/>(accounts, tenants, documents)"]
+    infra["Redis and other services<br/>(when needed)"]
 
     web --> api
     api --> incidents
     api --> ai
+    api --> docs
     api --> identity
     api --> tenancy
     api -.-> later
+    worker --> docs
     workers -.-> modules
     ai --> bb
+    docs --> bb
     identity --> bb
     tenancy --> bb
     incidents --> bb
     later -.-> bb
+    docs --> db
     identity --> db
     tenancy --> db
     modules -.-> infra
 
     classDef exists fill:#d1fae5,stroke:#047857,stroke-width:2px,color:#064e3b
     classDef planned fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
-    class bb,ai,identity,tenancy,api,incidents,web,db exists
+    class bb,ai,docs,worker,identity,tenancy,api,incidents,web,db exists
     class later,workers,infra planned
 ```
 
@@ -99,6 +106,7 @@ The reasoning behind these choices is recorded in the [architecture decision rec
 - [0006: Turkish by default, English in full](docs/adr/0006-languages.md)
 - [0007: Accounts, sessions and tenant isolation](docs/adr/0007-identity-and-tenancy.md)
 - [0008: A language model explains, the rules decide](docs/adr/0008-explanations-by-a-language-model.md)
+- [0009: Document ingestion without a message broker or object storage](docs/adr/0009-document-ingestion.md)
 
 ## Try the demo
 
@@ -156,6 +164,24 @@ dotnet run --project src/OpsMind.Api
 
 `create-user` asks for a password of at least 12 characters. The tenant above owns the synthetic demo incidents. How
 sessions and isolation work is described in [ADR 0007](docs/adr/0007-identity-and-tenancy.md).
+
+### Documents
+
+With accounts, documents can be uploaded through the API. A second process turns them into text. Files are untrusted, so
+they are never opened inside the API ([ADR 0009](docs/adr/0009-document-ingestion.md)):
+
+```powershell
+dotnet run --project src/OpsMind.Api -- process-documents   # in a second window with the same settings
+```
+
+| Request | Does |
+|---|---|
+| `POST /api/v1/documents` | Uploads a file of up to 20 MB: raw body, `application/octet-stream`, name in the header `X-File-Name` |
+| `GET /api/v1/documents` | Lists the documents of the tenant with their state |
+| `GET /api/v1/documents/{id}/sections` | The extracted text with its places |
+| `DELETE /api/v1/documents/{id}` | Deletes the file and its text |
+
+Invented documents to try are in [`docs/samples`](docs/samples/). Scanned PDFs without text are not readable yet.
 
 ## Ask a local language model
 
