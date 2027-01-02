@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -44,11 +45,11 @@ public sealed class SearchTests(PostgresFixture postgres)
         // lock.txt is second by meaning and first or second by words, so it wins. The other two are first or second in one list only.
         Assert.Equal(
             [
-                $$"""{"documentId":"{{english}}","documentName":"lock.txt","place":{"fromLine":1,"toLine":1},"text":"A locked user waits 15 minutes.","matchedBy":["Words","Meaning"]}""",
-                $$"""{"documentId":"{{turkish}}","documentName":"vpn.md","place":{"heading":"Hesap kilitlendi"},"text":"## Hesap kilitlendi\nBeş hatalı denemeden sonra 15 dakika beklenir.","matchedBy":["Meaning"]}""",
-                $$"""{"documentId":"{{words}}","documentName":"bank.txt","place":{"fromLine":1,"toLine":1},"text":"The account of the bank was closed.","matchedBy":["Words"]}""",
+                $$"""{"documentId":"{{english}}","documentName":"lock.txt","place":{"fromLine":1,"toLine":1},"text":"A locked user waits 15 minutes.","matchedBy":["Words","Meaning"],"uploadedAtUtc":"now","uploadedBy":"Ada Test"}""",
+                $$"""{"documentId":"{{turkish}}","documentName":"vpn.md","place":{"heading":"Hesap kilitlendi"},"text":"## Hesap kilitlendi\nBeş hatalı denemeden sonra 15 dakika beklenir.","matchedBy":["Meaning"],"uploadedAtUtc":"now","uploadedBy":"Ada Test"}""",
+                $$"""{"documentId":"{{words}}","documentName":"bank.txt","place":{"fromLine":1,"toLine":1},"text":"The account of the bank was closed.","matchedBy":["Words"],"uploadedAtUtc":"now","uploadedBy":"Ada Test"}""",
             ],
-            result.GetProperty("results").EnumerateArray().Select(hit => JsonSerializer.Serialize(hit, _readable)));
+            result.GetProperty("results").EnumerateArray().Select(hit => Regex.Replace(JsonSerializer.Serialize(hit, _readable), "(?<=\"uploadedAtUtc\":\")[^\"]+", "now")));
         Assert.Equal(["meaningSearched", "results"], result.EnumerateObject().Select(property => property.Name));
         Assert.True(result.GetProperty("meaningSearched").GetBoolean());
 

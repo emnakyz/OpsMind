@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,8 +37,8 @@ public sealed class AnswerTests(PostgresFixture postgres)
         var answer = await AskAsync(api, cookie, " Hesap ne kadar kilitli kalır? ");
 
         Assert.Equal(
-            $$"""{"outcome":"Answered","sentences":[{"text":"Hesap 15 dakika kilitlenir.","sources":[1]}],"sources":[{"number":1,"documentId":"{{id}}","documentName":"vpn.md","place":{"heading":"Hesap kilitlendi"},"text":"## Hesap kilitlendi\nHesap 15 dakika kilitlenir."}],"meaningSearched":false}""",
-            JsonSerializer.Serialize(answer, _readable));
+            $$"""{"outcome":"Answered","sentences":[{"text":"Hesap 15 dakika kilitlenir.","sources":[1]}],"sources":[{"number":1,"documentId":"{{id}}","documentName":"vpn.md","place":{"heading":"Hesap kilitlendi"},"text":"## Hesap kilitlendi\nHesap 15 dakika kilitlenir.","uploadedAtUtc":"now","uploadedBy":"Ada Test"}],"meaningSearched":false}""",
+            Regex.Replace(JsonSerializer.Serialize(answer, _readable), "(?<=\"uploadedAtUtc\":\")[^\"]+", "now"));
         Assert.Contains("Document: vpn.md\nPlace: below the heading \"Hesap kilitlendi\"\nText:\n| ## Hesap kilitlendi\n| Hesap 15 dakika kilitlenir.\nEnd of source 1", Assert.Single(model.Prompts));
         Assert.EndsWith("\nQuestion: Hesap ne kadar kilitli kalır?", model.Prompts[0]);
         Assert.EndsWith("\"explanations\":true,\"answers\":true}", (await api.GetJsonAsync(SessionRequests.Session, cookie)).GetRawText());

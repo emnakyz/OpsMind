@@ -38,7 +38,9 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
             row.Name,
             new SectionPlace(row.Page, row.Heading, row.FromLine, row.ToLine),
             row.Text,
-            [.. row.ByWords ? [SearchMatch.Words] : Array.Empty<SearchMatch>(), .. row.ByMeaning ? [SearchMatch.Meaning] : Array.Empty<SearchMatch>()]))]);
+            [.. row.ByWords ? [SearchMatch.Words] : Array.Empty<SearchMatch>(), .. row.ByMeaning ? [SearchMatch.Meaning] : Array.Empty<SearchMatch>()],
+            row.UploadedAtUtc,
+            row.UploadedBy))]);
     }
 
     private static bool IsTimeout(Exception? exception) => exception is not null && (exception is TimeoutException || IsTimeout(exception.InnerException));
@@ -76,7 +78,8 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
                     row_number() OVER (PARTITION BY c."DocumentId" ORDER BY f.score DESC, f.meaning_place, f."Id") AS place_in_document
                 FROM fused f JOIN documents."Chunks" c ON c."Id" = f."Id")
             SELECT p."DocumentId", d."Name", s."Page", left(s."Heading", 200) AS "Heading", s."FromLine", s."ToLine", p."Text",
-                p.words_place IS NOT NULL AS "ByWords", p.meaning_place IS NOT NULL AS "ByMeaning"
+                p.words_place IS NOT NULL AS "ByWords", p.meaning_place IS NOT NULL AS "ByMeaning",
+                d."UploadedAtUtc", d."UploadedBy"
             FROM placed p JOIN documents."Documents" d ON d."Id" = p."DocumentId"
             JOIN documents."Sections" s ON s."DocumentId" = p."DocumentId" AND s."Number" = p."SectionNumber"
             WHERE p.place_in_document <= 3
@@ -84,5 +87,6 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
             LIMIT 10
             """).ToListAsync(cancellationToken);
 
-    private sealed record Row(Guid DocumentId, string Name, int? Page, string? Heading, int? FromLine, int? ToLine, string Text, bool ByWords, bool ByMeaning);
+    private sealed record Row(Guid DocumentId, string Name, int? Page, string? Heading, int? FromLine, int? ToLine, string Text, bool ByWords, bool ByMeaning,
+        DateTimeOffset UploadedAtUtc, Guid? UploadedBy);
 }
