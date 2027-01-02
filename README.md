@@ -224,9 +224,10 @@ alone. The set is small; the [details](docs/ai-features/hybrid-search.md) say wh
 ### Answers from documents
 
 With `Ai__Model` and accounts, questions about the uploaded documents are answered. An answer is shown only if every
-sentence names a given source and every number occurs in it ([ADR 0011](docs/adr/0011-answers-from-documents.md)). With 21
-questions that were not used for tuning, 13 of 13 were answered from the right document and 7 of 8 without an answer in the
-documents were refused ([details and limits](docs/ai-features/answers-from-documents.md)).
+sentence names a given source and every number occurs in it ([ADR 0011](docs/adr/0011-answers-from-documents.md)). Of 30
+synthetic questions that were not used for tuning, 20 of 20 were answered correctly and 9 of 10 without an answer in the
+documents were refused. CI scores the recorded answers in every run
+([details, limits and known mistakes](docs/ai-features/answers-from-documents.md)).
 
 ## Build and test
 

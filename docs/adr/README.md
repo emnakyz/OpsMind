@@ -51,6 +51,7 @@ Related choices that are intentionally left open, and where they will be decided
 | [0009](0009-document-ingestion.md) | Document ingestion without a message broker or object storage | Accepted |
 | [0010](0010-hybrid-search.md) | Hybrid search in the Documents module | Accepted |
 | [0011](0011-answers-from-documents.md) | Answers from documents cite what they say | Accepted |
+| [0012](0012-recorded-evaluations.md) | Answers are recorded locally and scored in CI | Accepted |
 
 ## Planned later ADRs
 - Cross-module communication mechanism (decided when the first module needs it)

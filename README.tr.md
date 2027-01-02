@@ -229,8 +229,9 @@ $env:Ai__EmbeddingModel = "bge-m3"
 
 `Ai__Model` ve hesaplarla, yüklenen belgeler hakkındaki sorular yanıtlanır. Yanıt ancak her cümlesi verilen bir kaynağı
 gösteriyorsa ve içindeki her sayı o kaynakta geçiyorsa gösterilir ([ADR 0011](docs/adr/0011-answers-from-documents.md),
-İngilizce). Ayar için kullanılmayan 21 soruda, yanıtı belgelerde olan 13 sorunun 13 tanesi doğru belgeden yanıtlandı, yanıtı
-olmayan 8 sorunun 7 tanesi reddedildi ([ayrıntılar ve sınırlar](docs/ai-features/answers-from-documents.md), İngilizce).
+İngilizce). Ayar için kullanılmayan 30 sentetik soruda, yanıtı belgelerde olan 20 sorunun 20 tanesi doğru yanıtlandı, yanıtı
+olmayan 10 sorunun 9 tanesi reddedildi. CI kaydedilmiş yanıtları her çalışmada yeniden puanlar
+([ayrıntılar, sınırlar ve bilinen hatalar](docs/ai-features/answers-from-documents.md), İngilizce).
 
 ## Derleme ve test
 
