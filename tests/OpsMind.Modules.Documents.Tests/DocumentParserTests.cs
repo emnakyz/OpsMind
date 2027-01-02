@@ -20,6 +20,14 @@ public sealed class DocumentParserTests
         Assert.Equal("tr", parsed.Language);
     }
 
+    [Theory]
+    [InlineData("first step\nsecond step\n•\n•\n1.\n2)", "first step\nsecond step")]
+    [InlineData("• first step\n•\nsecond step", "• first step\n•\nsecond step")]
+    [InlineData("items left\n12.", "items left\n12.")]
+    [InlineData("orders\n120\n240", "orders\n120\n240")]
+    public void Pdf_loses_only_list_marks_that_stand_alone_after_the_text(string page, string expected) =>
+        Assert.Equal(expected, Assert.Single(Parse(DocumentKind.Pdf, SampleFiles.Pdf(page)).Sections).Text);
+
     // The other files are written by hand, so this one shows that a file of a real program is read too.
     [Fact]
     public void Pdf_of_a_library_is_read()
