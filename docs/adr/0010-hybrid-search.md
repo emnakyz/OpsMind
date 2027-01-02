@@ -23,7 +23,9 @@ Most misses of the search by meaning went to parts that held only a title. The b
 - **Embeddings are a second step of the worker.** A document is readable and found by words as soon as its text is stored. The worker then embeds parts that have no embedding of the configured model. Without a model this step waits; after a change of the model it runs again.
 - **Search works without a model** and says so. The answer states whether meaning was searched.
 - **A threshold of 0.45** keeps unrelated parts out of the search by meaning. Scores are not shown, because they mean nothing to a reader.
-- **Exact comparison, no vector index yet.** With a tenant filter an approximate index can miss results, and a tenant has at most 500 documents.
+- **Exact comparison, no vector index yet.** With a tenant filter an approximate index can miss results. So a tenant has at most 50,000 chunks; a document beyond that fails. With that many, a search took 0.25 s by meaning and up to 1.4 s with 30 common words (2027-01-02, development machine).
+- **Searches are bounded.** At most 2 run at once per tenant and 6 in total, and the database ends one after 5 seconds.
+- **One tenant cannot hold up the embeddings of others.** Tenants take turns, those with new chunks first. A text that a working model refuses is tried alone and given up after three attempts. Headings count with 200 characters, because every part of a section repeats its heading.
 - **BGE-M3** (MIT, 1,024 dimensions) is the local default, through `IEmbeddingGenerator` and the same OpenAI-compatible protocol, consent rule and proxy rule as ADR 0008.
 
 ## Alternatives considered
@@ -35,6 +37,7 @@ Most misses of the search by meaning went to parts that held only a title. The b
 
 - Positive: no new service; results always have a citable place; the access filter and the search run in one query.
 - Negative: the exact comparison becomes slow for very large tenants; changing the model means embedding everything again.
+- Negative: limits for running searches count per process, like the other rate limits.
 - Security: every query filters by tenant before ranking. Found text is untrusted (ADR 0008, 0009). Queries are not logged.
 
 ## Not decided here

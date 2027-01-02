@@ -156,3 +156,14 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
   daha çalıştırmanın bellek ve bakım yükü yoktur.
 - **Tuzaklar:** Deneme sayısı ayrıştırmadan önce yazılır, yoksa süreci çökerten dosya sonsuza dek denenir. DOCX'in açılmış
   boyutu arşivin söylediğinden değil, gerçekten çıkan bayttan sayılır.
+
+### M5 — Belgelerde arama (ADR 0010)
+- **Önemli dosyalar:** `Documents` modülünde `Chunker.cs`, `EmbeddingWorker.cs`, `DocumentSearch.cs`; `AiOrchestration`
+  modülünde `Embedder.cs`; host'ta ikisini bağlayan `DocumentEmbedder.cs`.
+- **Kod akışı:** Bölümler en fazla 1.200 karakterlik parçalara ayrılır ve metinle aynı transaction'da yazılır. Kelime araması
+  hemen çalışır. Embedding ikinci adımdır; model kapalıysa bekler, okuma işini durdurmaz. Arama iki sıralamayı
+  (`tsvector` ve `halfvec`) reciprocal rank fusion ile tek sorguda birleştirir.
+- **Karar ve gerekçe:** Vektör indeksi yok. Kiracı filtresiyle yaklaşık indeks sonuç kaçırabilir; kiracı başına 50.000 parça
+  sınırıyla tam karşılaştırma yetiyor. Modüller birbirini tanımadığı için arayüzü her modül kendi tarafında tanımlar.
+- **Tuzaklar:** Türkçe metinde hem `I/ı` hem `İ/i` geçer ("SIZINTI", "INFO"), bu yüzden metin iki biçimde indekslenir. Başlık
+  her parçada tekrarlandığı için uzunluğu sınırlıdır; sınırsızken tek bir dosya işleyiciyi bellekten düşürebiliyordu.

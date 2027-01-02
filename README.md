@@ -36,7 +36,8 @@ so you can see what could have been known at each moment, without hindsight.
 | Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
 | Continuous integration | Build and test in Debug and Release, end-to-end tests, NuGet and npm audit, secret scan of the full history | Working |
 | Language support | Interface, API and analysis texts. Turkish by default, English in full | Working |
-| Search and answers from documents | Retrieval across Turkish and English documents, answers with citations | Planned (M5 to M7) |
+| Search in documents | Finds parts of Turkish and English documents by words and, with an optional local model, by meaning across both languages. API only, needs accounts | Working (after v0.1.0) |
+| Answers from documents | Answers with citations, and screens for documents and questions | Planned (M6, M7) |
 | Evaluation | Golden dataset, groundedness and citation metrics | Planned (M8) |
 | Model-assisted incident analysis | Triage, diagnostic reasoning, action plans | Planned (M9) |
 | Tools and approvals | Tool calls with side effects run only after human approval | Planned (M10) |
@@ -182,6 +183,7 @@ The command restarts its worker when a file crashes it. After an update, run `mi
 | `GET /api/v1/documents` | Lists the documents of the tenant with their state |
 | `GET /api/v1/documents/{id}/sections` | The extracted text with its places |
 | `DELETE /api/v1/documents/{id}` | Deletes the file and its text |
+| `POST /api/v1/search` | Finds parts of documents for `{ "query": "..." }` |
 
 Invented documents to try are in [`docs/samples`](docs/samples/). Scanned PDFs without text are not readable yet.
 
@@ -203,6 +205,20 @@ An address outside this computer also needs `Ai__AllowRemote=true`, because it r
 money. In our small measurement (`eng/ai-eval.mjs`, 20 questions, one incident, 2026-12-29) this model answered 11 of 12
 answerable questions with fitting evidence and refused 7 of 8 questions that the evidence does not answer. The
 instructions were tuned on the same questions, so expect less on others.
+
+### Search by meaning
+
+The search in documents works by words alone. A second model lets a Turkish question find an English document and the
+other way round ([ADR 0010](docs/adr/0010-hybrid-search.md)). Set it for the API and for `process-documents`:
+
+```powershell
+ollama pull bge-m3   # 1.2 GB
+$env:Ai__Endpoint = "http://127.0.0.1:11434/v1"
+$env:Ai__EmbeddingModel = "bge-m3"
+```
+
+In our measurement with 21 questions the right part was among the first three for 20 of them, and for 10 with words
+alone. The set is small; the [details](docs/ai-features/hybrid-search.md) say what it does not show.
 
 ## Build and test
 

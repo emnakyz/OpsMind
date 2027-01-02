@@ -38,7 +38,9 @@ v0.1.0 demo yolu (`roadmap.md`, D1–D6). Tamamlanan: **D1** (API host, Serilog,
 Demo yolu tamamlandı. **M1 Identity ve Tenancy** (ADR 0007) PR 5 ile birleştirildi (2026-12-29).
 **M3** (yerel dil modeliyle denetlenmiş yanıtlar, ADR 0008) PR 6 ile birleştirildi.
 **M4** (belge yükleme, ADR 0009) PR 7 ile birleştirildi.
-Üzerinde çalışılan: **M5** (belgelerde arama, ADR 0010; BGE-M3 yalnızca H diskinde).
+**M5** (belgelerde arama, ADR 0010; BGE-M3 yalnızca H diskinde) tamamlandı; ölçüm: `docs/ai-features/hybrid-search.md`.
+Sıradaki: **M6** (belgelerden kaynak gösteren yanıtlar). Açık işler: yükleyen kişi kaydedilmiyor (T6); web
+istemcisinde `QuotaExceeded` metni yok (M7 belge ekranı); M3 için `docs/ai-features/` kaydı eksik.
 
 ## Kullanıcı onayı bekleyenler
 
