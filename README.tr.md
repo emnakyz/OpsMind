@@ -39,8 +39,9 @@ içine karışmadan görürsünüz.
 | Dil desteği | Arayüz, API ve analiz metinleri. Varsayılan dil Türkçe, eksiksiz İngilizce desteği | Çalışıyor |
 | Belgelerde arama | Türkçe ve İngilizce belgelerin bölümlerini kelimeyle, isteğe bağlı yerel bir modelle iki dil arasında anlama göre de bulur. Hesap gerektirir | Çalışıyor (v0.2.0) |
 | Belgelerden yanıt | Her cümlesi kaynağını gösteren kısa yanıtlar ya da "bilinmiyor". Bütün kaynakları yükleyen ve tarihle gösterir. Hesap ve isteğe bağlı yerel model gerektirir | Çalışıyor (v0.2.0) |
-| Değerlendirme | Referans veri kümesi (golden dataset), kaynağa dayanma (groundedness) ve kaynak gösterme metrikleri | Planlandı (M8) |
-| Model destekli olay analizi | Önceliklendirme (triage), teşhis, aksiyon planları | Planlandı (M9) |
+| Değerlendirme | Sentetik belge, soru ve taleplerden oluşan referans kümesi (golden set). CI kaydedilmiş yanıtları puanlar, sonuç hedefin altındaysa uyarır | Çalışıyor (v0.2.0 sonrası) |
+| Destek talepleri | OpsMind kategori ve aciliyeti dayandığı kelimelerle birlikte önerir, önceliği sabit bir tablo belirler, kararı insan verir. Yalnızca API, hesap gerektirir | Çalışıyor (v0.2.0 sonrası) |
+| Talep için plan (deneysel) | Belgelerinizden ilk adımlar; her adım ikinci kez denetlenir. Hiçbir şey çalıştırılmaz. Kalite hedefini henüz tutmuyor ([ölçüm](docs/ai-features/support-requests.md), İngilizce) | Deneysel (v0.2.0 sonrası) |
 | Araçlar ve onaylar | Yan etkisi olan araç çağrıları ancak insan onayından sonra çalışır | Planlandı (M10) |
 
 Kabul kriterleriyle birlikte tüm kilometre taşları [yol haritasında](docs/progress/roadmap.md) yer alıyor.
@@ -232,6 +233,16 @@ gösteriyorsa ve içindeki her sayı o kaynakta geçiyorsa gösterilir ([ADR 001
 İngilizce). Ayar için kullanılmayan 30 sentetik soruda, yanıtı belgelerde olan 20 sorunun 20 tanesi doğru yanıtlandı, yanıtı
 olmayan 10 sorunun 9 tanesi reddedildi. CI kaydedilmiş yanıtları her çalışmada yeniden puanlar
 ([ayrıntılar, sınırlar ve bilinen hatalar](docs/ai-features/answers-from-documents.md), İngilizce).
+
+### Destek talepleri
+
+Hesaplarla, kişiler API üzerinden destek talebi yazar, sınıflandırır ve siler (`/api/v1/requests`). `Ai__Model` ile
+`POST /api/v1/requests/{id}/proposal` kategoriyi, kimlerin etkilendiğini ve çalışıp çalışamadıklarını, dayandığı kelimelerle birlikte
+önerir. Öncelik her zaman sabit bir tablodan gelir ve kararı insan verir ([ADR 0013](docs/adr/0013-support-requests.md), İngilizce).
+Ayar için kullanılmayan 20 sentetik talebin 20 tanesinde kategori, 16 tanesinde öncelik doğruydu.
+
+`POST /api/v1/requests/{id}/plan` belgelerinizden ilk adımları yazar. Bu bölüm deneyseldir: 7 planın yalnızca 4 tanesi belgedeki bütün
+adımları içeriyordu ([ayrıntılar ve bilinen hatalar](docs/ai-features/support-requests.md), İngilizce).
 
 ## Derleme ve test
 

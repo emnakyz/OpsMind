@@ -1,6 +1,6 @@
 # ADR 0013: The model sorts support requests, rules set the priority, people decide
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-02
 
 ## Context
@@ -22,7 +22,8 @@ ADR 0008 and the measurements of M8 show its limits: it mixes similar systems an
   there is no priority until a person fills it in. A security request is at least P2, also when nothing else is stated.
 - **A person confirms or corrects.** The proposal and the decision are both kept, with the user and the time, so the share of corrected proposals can be measured.
 - **The plan comes from documents.** The request is searched in the documents of the tenant (ADR 0010). The model writes up to five steps, each with its sources.
-  The checks of ADR 0011 apply. Without a matching document there is no plan.
+  It also gets the sections around the best hit, because the steps often follow the section that describes the problem. The checks of ADR 0011 apply. Without a
+  matching document there is no plan.
 - **A second look before anyone sees the plan.** A separate request to the model gets one step and its sources at a time, without the rest of the plan, and
   answers whether the sources say so and whether the step changes a system. A step that is not supported is removed and the removal is shown. A step counts as a
   change if the writer or the reviewer says so.
@@ -58,7 +59,8 @@ Set before the first measurement, on 20 synthetic requests in both languages (`e
 ## Consequences
 
 - A proposal usually needs one call of the model and a plan up to six, twice as many when answers are refused. Both are made only when somebody asks for them.
-- The reviewer is the same small model. The measurement with planted wrong steps shows what it is worth; if it misses the target, it is not presented as a safeguard.
+- The reviewer is the same small model. It removed 14 of 14 planted wrong steps of the test requests and 11 of 13 of the others, so it helps and does not guarantee.
+- Plans miss their target: 4 of 7 were complete. They are marked as experimental until they reach it ([measurement](../ai-features/support-requests.md)).
 - A request is untrusted text like a document. It can distort a proposal, but it cannot set a priority directly or start anything.
 
 ## Not decided here

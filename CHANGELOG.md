@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Support requests in the API: people write, sort and delete them. With a language model OpsMind proposes a category, who is affected
+  and whether they can work, each with the words of the request it rests on. A fixed table gives the priority, and a person decides.
+- Experimental: a plan for a request from the documents of the tenant. Every step is checked again on its own, and steps that change a system
+  are marked. Nothing is carried out ([ADR 0013](docs/adr/0013-support-requests.md)). Screens follow later.
 - A golden set of synthetic documents and questions. CI scores recorded answers of the local models against it and warns
   below a target or when the recording is out of date ([ADR 0012](docs/adr/0012-recorded-evaluations.md)).
 

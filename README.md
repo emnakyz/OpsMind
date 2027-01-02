@@ -38,8 +38,9 @@ so you can see what could have been known at each moment, without hindsight.
 | Language support | Interface, API and analysis texts. Turkish by default, English in full | Working |
 | Search in documents | Finds parts of Turkish and English documents by words and, with an optional local model, by meaning across both languages. Needs accounts | Working (v0.2.0) |
 | Answers from documents | Short answers in which every sentence names its source, or "not known". Shows all sources with uploader and date. Needs accounts and an optional local model | Working (v0.2.0) |
-| Evaluation | Golden dataset, groundedness and citation metrics | Planned (M8) |
-| Model-assisted incident analysis | Triage, diagnostic reasoning, action plans | Planned (M9) |
+| Evaluation | A golden set of synthetic documents, questions and requests. CI scores recorded answers and warns below a target | Working (after v0.2.0) |
+| Support requests | OpsMind proposes category and urgency with the words they rest on, a fixed table gives the priority, a person decides. API only, needs accounts | Working (after v0.2.0) |
+| Plan for a request (experimental) | First steps from your documents, each checked a second time. Nothing is carried out. Misses its quality target so far ([measurement](docs/ai-features/support-requests.md)) | Experimental (after v0.2.0) |
 | Tools and approvals | Tool calls with side effects run only after human approval | Planned (M10) |
 
 The full milestone list with acceptance criteria is in the [roadmap](docs/progress/roadmap.md) (in Turkish).
@@ -228,6 +229,16 @@ sentence names a given source and every number occurs in it ([ADR 0011](docs/adr
 synthetic questions that were not used for tuning, 20 of 20 were answered correctly and 9 of 10 without an answer in the
 documents were refused. CI scores the recorded answers in every run
 ([details, limits and known mistakes](docs/ai-features/answers-from-documents.md)).
+
+### Support requests
+
+With accounts, people write support requests over the API (`/api/v1/requests`), sort them and delete them. With `Ai__Model`,
+`POST /api/v1/requests/{id}/proposal` proposes a category, who is affected and whether they can work, each with the words of the
+request it rests on. The priority always comes from a fixed table, and a person decides ([ADR 0013](docs/adr/0013-support-requests.md)).
+Of 20 synthetic requests that were not used for tuning, the category was right for 20 and the priority for 16.
+
+`POST /api/v1/requests/{id}/plan` writes the first steps from your documents. This part is experimental: only 4 of 7 plans mentioned
+every step of the document ([details and known mistakes](docs/ai-features/support-requests.md)).
 
 ## Build and test
 
