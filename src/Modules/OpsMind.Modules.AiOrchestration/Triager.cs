@@ -1,10 +1,11 @@
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 
 namespace OpsMind.Modules.AiOrchestration;
 
-internal sealed partial class Triager(ModelQueue queue) : ITriager
+internal sealed class Triager(ModelQueue queue) : ITriager
 {
+    // More than the model can need: most descriptions are far shorter.
+    private const int MaxRequestTokens = 4_000;
     private const int MinQuoteLength = 3;
     private const string Objection = "That was not in the requested form. Answer again with all six fields.";
 
@@ -43,11 +44,11 @@ internal sealed partial class Triager(ModelQueue queue) : ITriager
     public Task<TriageProposal?> ProposeAsync(string title, string description, CancellationToken cancellationToken)
     {
         // The quotes are looked up in the same text that the model gets.
-        (title, description) = (AnswerCheck.OneLine(title), AnswerCheck.Visible(description));
+        (title, description) = (AnswerCheck.OneLine(title), SourceText.Cut(AnswerCheck.Visible(description), MaxRequestTokens));
         return queue.AskAsync(
             _options,
             Instructions,
-            $"| {title}\n| {description.Replace("\n", "\n| ")}",
+            SourceText.Marked($"{title}\n{description}"),
             answer => Read(answer, title, description),
             Objection,
             cancellationToken);
@@ -61,7 +62,6 @@ internal sealed partial class Triager(ModelQueue queue) : ITriager
             return null;
         }
 
-        string[] request = [Spaces().Replace(title, " "), Spaces().Replace(description, " ")];
         return new TriageProposal(
             Find<TriageCategory>(parsed.Category, parsed.CategoryQuote),
             Find<TriageAffected>(parsed.Affected, parsed.AffectedQuote),
@@ -69,24 +69,11 @@ internal sealed partial class Triager(ModelQueue queue) : ITriager
 
         // "NotStated" is no member, so it ends here too.
         Finding<T>? Find<T>(string value, string quote)
-            where T : struct, Enum
-        {
-            quote = Spaces().Replace(quote, " ").Trim(' ', '"', '\'', '“', '”', '.', ',', '|');
-            if (!Enum.GetNames<T>().Contains(value) || quote.Length < MinQuoteLength)
-            {
-                return null;
-            }
-
-            return request
-                .Select(text => (text, start: text.IndexOf(quote, StringComparison.OrdinalIgnoreCase)))
-                .Where(match => match.start >= 0)
-                .Select(match => new Finding<T>(Enum.Parse<T>(value), match.text.Substring(match.start, quote.Length)))
-                .FirstOrDefault();
-        }
+            where T : struct, Enum =>
+            Enum.GetNames<T>().Contains(value) && AnswerCheck.FindQuote(quote, MinQuoteLength, [title, description]) is { } found
+                ? new Finding<T>(Enum.Parse<T>(value), found)
+                : null;
     }
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Spaces();
 
     private sealed record ModelTriage(string AffectedQuote, string Affected, string WorkQuote, string Work, string CategoryQuote, string Category);
 }

@@ -13,7 +13,7 @@
   "request.decided": "Somebody has sorted this request already, so there is no new proposal.",
   "request.invalid": "A request needs a title of at most 200 and a description of at most 4,000 characters.",
   "request.invalid-decision": "Choose a category. The number of affected people and the ability to work can stay open.",
-  "request.model-unavailable": "The language model cannot be reached. You can sort the request yourself.",
+  "request.model-unavailable": "The language model cannot be reached. You can still sort the request yourself and search the documents.",
   "request.quota-exceeded": "There is no room for more requests.",
   "search.busy": "Other searches are still running. Try again in a moment.",
   "search.invalid-query": "The search cannot be empty and can have at most 300 characters.",

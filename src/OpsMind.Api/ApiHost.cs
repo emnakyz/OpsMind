@@ -115,9 +115,9 @@ public static class ApiHost
         if (connectionString is not null)
         {
             app.MapDocumentEndpoints(getTenant, texts);
-            app.MapSupportRequestEndpoints(getTenant, texts, model ? modelSlots : null);
             var searchSlots = SearchEndpoint.CreateSlots();
             app.MapSearchEndpoint(getTenant, texts, searchSlots);
+            app.MapSupportRequestEndpoints(getTenant, texts, searchSlots, model ? modelSlots : null);
             if (model)
             {
                 app.MapAnswerEndpoint(getTenant, texts, searchSlots, modelSlots);

@@ -13,7 +13,7 @@
   "request.decided": "Bu talep zaten sınıflandırıldı, bu yüzden yeni öneri yapılmıyor.",
   "request.invalid": "Talep için en fazla 200 karakterlik bir başlık ve en fazla 4.000 karakterlik bir açıklama gerekir.",
   "request.invalid-decision": "Bir kategori seçin. Etkilenen kişiler ve çalışabilme durumu boş kalabilir.",
-  "request.model-unavailable": "Dil modeline ulaşılamıyor. Talebi kendiniz sınıflandırabilirsiniz.",
+  "request.model-unavailable": "Dil modeline ulaşılamıyor. Talebi yine de kendiniz sınıflandırabilir ve belgelerde arama yapabilirsiniz.",
   "request.quota-exceeded": "Yeni talep için yer kalmadı.",
   "search.busy": "Başka aramalar hâlâ sürüyor. Biraz sonra yeniden deneyin.",
   "search.invalid-query": "Arama boş olamaz ve en fazla 300 karakter olabilir.",

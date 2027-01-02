@@ -71,7 +71,7 @@ public sealed class SessionTests(PostgresFixture postgres)
             {
                 "GET /api/v1/documents/", "POST /api/v1/documents/", "GET /api/v1/documents/{id:guid}/sections", "DELETE /api/v1/documents/{id:guid}", "POST /api/v1/search",
                 "POST /api/v1/answers", "GET /api/v1/requests/", "POST /api/v1/requests/", "GET /api/v1/requests/{id:guid}", "PUT /api/v1/requests/{id:guid}/decision",
-                "POST /api/v1/requests/{id:guid}/proposal",
+                "POST /api/v1/requests/{id:guid}/proposal", "POST /api/v1/requests/{id:guid}/plan",
             },
             names[false].ToHashSet());
 

@@ -1,7 +1,9 @@
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http.HttpResults;
 using OpsMind.BuildingBlocks;
 using OpsMind.Modules.AiOrchestration;
+using OpsMind.Modules.Documents;
 using OpsMind.Modules.Identity;
 using OpsMind.Modules.Incidents;
 
@@ -12,17 +14,32 @@ internal sealed record NewSupportRequest(string? Title, string? Description);
 /// <param name="Category">Required, while the other two can stay open.</param>
 internal sealed record TriageRequest(RequestCategory? Category, AffectedPeople? Affected, AbilityToWork? Work);
 
+/// <param name="Removed">How many steps the review took out. They may have been needed.</param>
+/// <param name="Sources">Exactly what the model was given, also without a plan. Empty when the search found nothing.</param>
+/// <param name="MeaningSearched">False when only words were searched.</param>
+internal sealed record PlanResponse(
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ExplanationOutcome>))] ExplanationOutcome Outcome,
+    IReadOnlyList<PlannedStep> Steps,
+    int Removed,
+    IReadOnlyList<AnswerResponseSource> Sources,
+    bool MeaningSearched);
+
 /// <summary>Support requests of a tenant (ADR 0013). Mapped only with accounts.</summary>
 internal static class SupportRequestEndpoints
 {
     public const string RateLimit = "support-request";
 
+    // As long as a typed search can be.
+    private const int MaxQueryCharacters = 300;
+
     /// <param name="app">The host.</param>
     /// <param name="tenantOf">The tenant of the session. Never read the tenant from the request.</param>
     /// <param name="texts">The texts of the host.</param>
+    /// <param name="searchSlots">Shared by everything that searches.</param>
     /// <param name="modelSlots">Shared by everything that asks the language model. Null without one; then people sort the requests alone.</param>
     public static void MapSupportRequestEndpoints(
-        this WebApplication app, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts, PartitionedRateLimiter<TenantId>? modelSlots)
+        this WebApplication app, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts,
+        PartitionedRateLimiter<TenantId> searchSlots, PartitionedRateLimiter<TenantId>? modelSlots)
     {
         var requests = app.MapGroup("/api/v1/requests");
 
@@ -70,6 +87,7 @@ internal static class SupportRequestEndpoints
         if (modelSlots is not null)
         {
             MapProposal(app, requests, tenantOf, texts, modelSlots);
+            MapPlan(app, requests, tenantOf, texts, searchSlots, modelSlots);
         }
     }
 
@@ -96,7 +114,7 @@ internal static class SupportRequestEndpoints
                 return Problem(texts, context, ApiTexts.ModelBusy, StatusCodes.Status429TooManyRequests);
             }
 
-            try
+            return await AskAsync<SupportRequest>(app, texts, context, async () =>
             {
                 // Without a usable answer everything is "not stated", and a person fills it in.
                 var proposal = await triager.ProposeAsync(request.Title, request.Description, cancellationToken);
@@ -107,18 +125,62 @@ internal static class SupportRequestEndpoints
                 }
 
                 return await FindAsync(id, tenant, store, accounts, cancellationToken) is { } proposed ? TypedResults.Ok(proposed) : TypedResults.NotFound();
+            });
+        }).RequireRateLimiting(AnswerEndpoint.RateLimit);
+
+    // Nothing is kept: the plan is text to read, until tools and approvals exist (M10).
+    private static void MapPlan(
+        WebApplication app, RouteGroupBuilder requests, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts,
+        PartitionedRateLimiter<TenantId> searchSlots, PartitionedRateLimiter<TenantId> modelSlots) =>
+        requests.MapPost("/{id:guid}/plan", async Task<Results<Ok<PlanResponse>, NotFound, ProblemHttpResult>> (
+            Guid id, HttpContext context, ISupportRequests store, IDocumentSearch search, IAccounts accounts, IPlanner planner, CancellationToken cancellationToken) =>
+        {
+            var tenant = tenantOf(context);
+            var language = context.GetLanguage();
+            if (await store.FindAsync(tenant, id, cancellationToken) is not { } request)
+            {
+                return TypedResults.NotFound();
             }
-            catch (ModelBusyException)
+
+            var query = string.Concat($"{request.Title} {request.Description}".EnumerateRunes().Take(MaxQueryCharacters));
+            var searched = await SearchEndpoint.SearchAsync(app, searchSlots, search, accounts, tenant, query, texts[language], cancellationToken);
+            if (searched.Result is not Ok<SearchResult> { Value: { } found })
+            {
+                return (ProblemHttpResult)searched.Result;
+            }
+
+            var hits = found.Results.Take(AnswerEndpoint.MaxSources).ToList();
+            using var slot = hits.Count == 0 ? null : modelSlots.AttemptAcquire(tenant);
+            if (slot is { IsAcquired: false })
             {
                 return Problem(texts, context, ApiTexts.ModelBusy, StatusCodes.Status429TooManyRequests);
             }
-            catch (ModelUnavailableException exception)
+
+            return await AskAsync<PlanResponse>(app, texts, context, async () =>
             {
-                // The type only: messages can repeat what was sent.
-                app.Logger.LogWarning("The language model is not available: {Cause}", exception.InnerException?.GetType().Name);
-                return Problem(texts, context, ApiTexts.RequestModelUnavailable, StatusCodes.Status503ServiceUnavailable);
-            }
+                var plan = await planner.PlanAsync(request.Title, request.Description, [.. hits.Select(AnswerEndpoint.SourceOf)], language, cancellationToken);
+                return TypedResults.Ok(new PlanResponse(plan.Outcome, plan.Steps, plan.Removed, AnswerEndpoint.Number(plan.Sources, hits), found.MeaningSearched));
+            });
         }).RequireRateLimiting(AnswerEndpoint.RateLimit);
+
+    private static async Task<Results<Ok<T>, NotFound, ProblemHttpResult>> AskAsync<T>(
+        WebApplication app, IReadOnlyDictionary<Language, Texts> texts, HttpContext context, Func<Task<Results<Ok<T>, NotFound, ProblemHttpResult>>> ask)
+    {
+        try
+        {
+            return await ask();
+        }
+        catch (ModelBusyException)
+        {
+            return Problem(texts, context, ApiTexts.ModelBusy, StatusCodes.Status429TooManyRequests);
+        }
+        catch (ModelUnavailableException exception)
+        {
+            // The type only: messages can repeat what was sent.
+            app.Logger.LogWarning("The language model is not available: {Cause}", exception.InnerException?.GetType().Name);
+            return Problem(texts, context, ApiTexts.RequestModelUnavailable, StatusCodes.Status503ServiceUnavailable);
+        }
+    }
 
     // The modules do not know each other. A test keeps the names of their choices equal.
     private static TriageSuggestion SuggestionOf(TriageProposal? proposal) => new(

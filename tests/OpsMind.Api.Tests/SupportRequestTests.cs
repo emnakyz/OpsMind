@@ -64,6 +64,7 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NotFound, await api.StatusOfAsync(path, other));
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(api, HttpMethod.Put, $"{path}/decision", other, new { category = "Other" }));
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(api, HttpMethod.Post, $"{path}/proposal", other, new { }));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(api, HttpMethod.Post, $"{path}/plan", other, new { }));
         Assert.Empty(model.Prompts);
         Assert.Equal(JsonValueKind.Null, (await api.GetJsonAsync(path, owner)).GetProperty("decision").ValueKind);
     }
@@ -79,6 +80,7 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusOfAsync(path, null));
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(api, HttpMethod.Post, Requests, null, new { title = "a", description = "b" }));
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(api, HttpMethod.Post, $"{path}/proposal", null, new { }));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(api, HttpMethod.Post, $"{path}/plan", null, new { }));
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(api, HttpMethod.Put, $"{path}/decision", null, new { category = "Other" }));
     }
 
@@ -199,6 +201,44 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
         Assert.Equal(Enum.GetNames<TriageCategory>(), Enum.GetNames<RequestCategory>());
         Assert.Equal(Enum.GetNames<TriageAffected>(), Enum.GetNames<AffectedPeople>());
         Assert.Equal(Enum.GetNames<TriageWork>(), Enum.GetNames<AbilityToWork>());
+    }
+
+    [Fact]
+    public async Task Plan_comes_from_the_documents_of_the_tenant_and_is_reviewed()
+    {
+        await using var model = await FakeModel.StartAsync(
+            """{"relevant":[1],"answerable":true,"steps":[{"text":"Check the line.","sources":[1],"changes":false},{"text":"Delete the server.","sources":[1],"changes":true}]}""",
+            """{"quote":"Check the line first","supported":true,"changes":false}""",
+            """{"quote":"delete the server","supported":true,"changes":true}""");
+        await using var api = await postgres.StartApiAsync(model.Settings);
+        var cookie = await SignInToNewTenantAsync(api);
+        var other = await SignInToNewTenantAsync(api);
+        await api.AddDocumentAsync(cookie, "vpn.txt", "vpn: Check the line first."u8.ToArray());
+        await api.AddDocumentAsync(other, "secret.txt", "vpn secret"u8.ToArray());
+        await postgres.ProcessDocumentsAsync();
+        var path = $"{Requests}/{(await CreateAsync(api, cookie, "VPN", "It is down.")).GetProperty("id").GetGuid()}";
+
+        var plan = await SendAsync(api, HttpMethod.Post, $"{path}/plan", cookie, new { });
+
+        Assert.Equal("Answered", plan.GetProperty("outcome").GetString());
+        Assert.Equal("""[{"text":"Check the line.","changesSystem":false,"sources":[1],"quote":"Check the line first"}]""", plan.GetProperty("steps").GetRawText());
+        Assert.Equal(1, plan.GetProperty("removed").GetInt32());
+        Assert.Equal("vpn.txt", Assert.Single(plan.GetProperty("sources").EnumerateArray()).GetProperty("documentName").GetString());
+        Assert.DoesNotContain(model.Prompts, prompt => prompt.Contains("secret", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Without_a_document_there_is_no_plan_and_the_model_is_not_asked()
+    {
+        await using var model = await FakeModel.StartAsync();
+        await using var api = await postgres.StartApiAsync(model.Settings);
+        var cookie = await SignInToNewTenantAsync(api);
+        var path = $"{Requests}/{(await CreateAsync(api, cookie, "VPN", "It is down.")).GetProperty("id").GetGuid()}";
+
+        Assert.Equal(
+            """{"outcome":"NotKnown","steps":[],"removed":0,"sources":[],"meaningSearched":false}""",
+            (await SendAsync(api, HttpMethod.Post, $"{path}/plan", cookie, new { })).GetRawText());
+        Assert.Empty(model.Prompts);
     }
 
     private static string Normalize(JsonElement element) =>

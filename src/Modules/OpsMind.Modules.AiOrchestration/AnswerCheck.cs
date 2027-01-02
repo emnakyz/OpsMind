@@ -9,6 +9,7 @@ namespace OpsMind.Modules.AiOrchestration;
 internal static partial class AnswerCheck
 {
     private const int MaxSentences = 4;
+    private const int MaxSteps = 5;
     private const int MaxSentenceLength = 600;
 
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true };
@@ -59,19 +60,60 @@ internal static partial class AnswerCheck
             return new SourcedAnswer(ExplanationOutcome.NotKnown, [], sources);
         }
 
-        // Without the place: the number of a page or a line is no statement of the document.
-        var numbers = sources.Select(source => NumbersIn($"{source.DocumentName}\n{source.Text}").SelectMany(FormsOf).ToHashSet()).ToList();
+        var numbers = NumbersOf(sources);
         var acceptable = parsed.Sentences.Count is > 0 and <= MaxSentences
-            && parsed.Sentences.All(sentence => sentence is not null
-                && IsReadable(sentence.Text)
-                && sentence.Sources.Count > 0
-                && sentence.Sources.All(number => number > 0 && number <= sources.Count)
-                && NumbersOf(sentence.Text).All(written => FormsOf(written).Any(form => sentence.Sources.Any(number => numbers[number - 1].Contains(form)))));
+            && parsed.Sentences.All(sentence => sentence is not null && IsSourced(sentence.Text, sentence.Sources, numbers));
 
         return acceptable
             ? new SourcedAnswer(ExplanationOutcome.Answered, [.. parsed.Sentences.Select(sentence => new SourcedSentence(sentence.Text.Trim(), [.. sentence.Sources.Distinct()]))], sources)
             : null;
     }
+
+    /// <param name="sources">What the model was given, numbered from 1.</param>
+    /// <returns>Null when the plan must not be used, and no steps when the sources do not say what to do.</returns>
+    public static IReadOnlyList<DraftStep>? ReadPlan(string answer, IReadOnlyList<AnswerSource> sources)
+    {
+        if (Parse<ModelPlan>(answer) is not { } parsed)
+        {
+            return null;
+        }
+
+        if (!parsed.Answerable)
+        {
+            return [];
+        }
+
+        var numbers = NumbersOf(sources);
+        return parsed.Steps.Count is > 0 and <= MaxSteps && parsed.Steps.All(step => step is not null && IsSourced(step.Text, step.Sources, numbers))
+            ? [.. parsed.Steps.Select(step => new DraftStep(step.Text.Trim(), [.. step.Sources.Distinct()], step.Changes))]
+            : null;
+    }
+
+    /// <summary>Looks up what the model says it copied. Case, line breaks and the marks of lines do not matter.</summary>
+    /// <returns>The words as the text has them, or null when it does not.</returns>
+    public static string? FindQuote(string quote, int minLength, IEnumerable<string> texts)
+    {
+        quote = Gaps().Replace(quote, " ").Trim(' ', '"', '\'', '“', '”', '.', ',');
+        return quote.Length < minLength
+            ? null
+            : texts
+                .Select(text => Gaps().Replace(text, " "))
+                .Select(text => (text, start: text.IndexOf(quote, StringComparison.OrdinalIgnoreCase)))
+                .Where(match => match.start >= 0)
+                .Select(match => match.text.Substring(match.start, quote.Length))
+                .FirstOrDefault();
+    }
+
+    // Without the place: the number of a page or a line is no statement of the document.
+    private static List<HashSet<string>> NumbersOf(IReadOnlyList<AnswerSource> sources) =>
+        [.. sources.Select(source => NumbersIn($"{source.DocumentName}\n{source.Text}").SelectMany(FormsOf).ToHashSet())];
+
+    /// <param name="numbers">The numbers of every source that was given.</param>
+    private static bool IsSourced(string text, IReadOnlyList<int> cited, List<HashSet<string>> numbers) =>
+        IsReadable(text)
+        && cited.Count > 0
+        && cited.All(number => number > 0 && number <= numbers.Count)
+        && NumbersOf(text).All(written => FormsOf(written).Any(form => cited.Any(number => numbers[number - 1].Contains(form))));
 
     public static T? Parse<T>(string answer)
         where T : class
@@ -142,6 +184,9 @@ internal static partial class AnswerCheck
     [GeneratedRegex(@"^\d+[.,]\d+$")]
     private static partial Regex Fraction();
 
+    [GeneratedRegex(@"[\s|]+")]
+    private static partial Regex Gaps();
+
     [GeneratedRegex(@"\bE\d+\b")]
     private static partial Regex EvidenceIds();
 
@@ -152,4 +197,8 @@ internal static partial class AnswerCheck
     private sealed record ModelSourcedAnswer(bool Answerable, IReadOnlyList<ModelSourcedSentence> Sentences);
 
     private sealed record ModelSourcedSentence(string Text, IReadOnlyList<int> Sources);
+
+    private sealed record ModelPlan(bool Answerable, IReadOnlyList<ModelStep> Steps);
+
+    private sealed record ModelStep(string Text, IReadOnlyList<int> Sources, bool Changes);
 }
