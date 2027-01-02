@@ -40,11 +40,11 @@ internal sealed class Answerer(ModelQueue queue) : IAnswerer
         }
 
         var instructions = Instructions(language);
-        question = $"Question: {OneLine(question)}";
+        question = $"Question: {AnswerCheck.OneLine(question)}";
 
         // The check and the reader get the same text as the model.
         var room = ModelQueue.ContextTokens - (ModelQueue.Attempts * ModelQueue.MaxAnswerTokens) - FramingTokens - TokensOf(instructions + question + Objection);
-        sources = Fit(sources.Select(source => new AnswerSource(OneLine(source.DocumentName), OneLine(source.Place), Visible(source.Text))), room);
+        sources = Fit(sources.Select(source => new AnswerSource(AnswerCheck.OneLine(source.DocumentName), AnswerCheck.OneLine(source.Place), AnswerCheck.Visible(source.Text))), room);
 
         return await queue.AskAsync(
             _options,
@@ -106,10 +106,4 @@ internal sealed class Answerer(ModelQueue queue) : IAnswerer
         'ç' or 'ğ' or 'ı' or 'ö' or 'ş' or 'ü' or 'Ç' or 'Ğ' or 'İ' or 'Ö' or 'Ş' or 'Ü' => 1,
         _ => rune.Utf8SequenceLength,
     };
-
-    private static string OneLine(string text) => Visible(text).Replace('\n', ' ');
-
-    // What a person who checks the source cannot see must not reach the model either.
-    private static string Visible(string text) =>
-        string.Concat(text.ReplaceLineEndings("\n").EnumerateRunes().Where(rune => rune.Value is '\n' or '\t' || !AnswerCheck.IsInvisible(rune)));
 }

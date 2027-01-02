@@ -6,6 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- Lifts Entity Framework to the version the module is built with; the provider alone asks for an older one. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" IncludeAssets="runtime; build; native; analyzers; buildtransitive" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

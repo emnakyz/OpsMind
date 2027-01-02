@@ -8,11 +8,12 @@ using Npgsql;
 using OpsMind.BuildingBlocks;
 using OpsMind.Modules.Documents;
 using OpsMind.Modules.Identity;
+using OpsMind.Modules.Incidents;
 using OpsMind.Modules.Tenancy;
 
 namespace OpsMind.Api;
 
-/// <summary>Accounts mode (ADR 0007): the modules that store accounts, tenants and documents, and the cookie session on top of them.</summary>
+/// <summary>Accounts mode (ADR 0007): the modules that store accounts, tenants, documents and support requests, and the cookie session on top of them.</summary>
 internal static class Accounts
 {
     private const string Scheme = CookieAuthenticationDefaults.AuthenticationScheme;
@@ -47,7 +48,7 @@ internal static class Accounts
     }
 
     public static void AddModules(IServiceCollection services, string connectionString) =>
-        services.AddIdentityModule(connectionString).AddTenancyModule(connectionString).AddDocumentsModule(connectionString);
+        services.AddIdentityModule(connectionString).AddTenancyModule(connectionString).AddDocumentsModule(connectionString).AddSupportRequests(connectionString);
 
     public static void AddSessions(WebApplicationBuilder builder)
     {

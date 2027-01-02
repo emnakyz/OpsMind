@@ -4,6 +4,7 @@ using Npgsql;
 using OpsMind.BuildingBlocks;
 using OpsMind.Modules.Documents;
 using OpsMind.Modules.Identity;
+using OpsMind.Modules.Incidents;
 using OpsMind.Modules.Tenancy;
 
 namespace OpsMind.Api;
@@ -50,6 +51,7 @@ public static class OperatorCommands
             {
                 await IdentityModule.MigrateAsync(services, cancellationToken);
                 await TenancyModule.MigrateAsync(services, cancellationToken);
+                await IncidentsModule.MigrateAsync(services, cancellationToken);
                 var refused = await DocumentsModule.MigrateAsync(services, cancellationToken);
                 if (refused > 0)
                 {

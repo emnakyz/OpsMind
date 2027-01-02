@@ -73,7 +73,7 @@ internal static partial class AnswerCheck
             : null;
     }
 
-    private static T? Parse<T>(string answer)
+    public static T? Parse<T>(string answer)
         where T : class
     {
         try
@@ -97,6 +97,12 @@ internal static partial class AnswerCheck
             UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
         // The joiner that joins nothing, the fillers of Hangul, and the selectors that choose the look of the character before them.
         || rune.Value is 0x034F or 0x115F or 0x1160 or 0x3164 or 0xFFA0 or (>= 0x180B and <= 0x180F) or (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF);
+
+    public static string OneLine(string text) => Visible(text).Replace('\n', ' ');
+
+    // What a person who checks the source cannot see must not reach the model either, and what it quotes is looked up in the same text.
+    public static string Visible(string text) =>
+        string.Concat(text.ReplaceLineEndings("\n").EnumerateRunes().Where(rune => rune.Value is '\n' or '\t' || !IsInvisible(rune)));
 
     // Whole numbers with their separators, so that 1,9 does not pass because 1 and 9 occur somewhere. IDs such as E12 are checked separately.
     private static IEnumerable<string> NumbersOf(string text) =>

@@ -115,6 +115,7 @@ public static class ApiHost
         if (connectionString is not null)
         {
             app.MapDocumentEndpoints(getTenant, texts);
+            app.MapSupportRequestEndpoints(getTenant, texts, model ? modelSlots : null);
             var searchSlots = SearchEndpoint.CreateSlots();
             app.MapSearchEndpoint(getTenant, texts, searchSlots);
             if (model)
@@ -165,6 +166,7 @@ public static class ApiHost
         options.AddPolicy(AnswerEndpoint.RateLimit, context => PerAddress(context, "RateLimit:AnswersPerMinute", 10));
         options.AddPolicy(DocumentEndpoints.UploadRateLimit, context => PerAddress(context, "RateLimit:UploadsPerMinute", 30));
         options.AddPolicy(SearchEndpoint.RateLimit, context => PerAddress(context, "RateLimit:SearchesPerMinute", 30));
+        options.AddPolicy(SupportRequestEndpoints.RateLimit, context => PerAddress(context, "RateLimit:SupportRequestsPerMinute", 30));
         options.AddPolicy(SessionEndpoints.SignInRateLimit, context => PerAddress(context, "RateLimit:SignInsPerMinute", 10));
     }
 
