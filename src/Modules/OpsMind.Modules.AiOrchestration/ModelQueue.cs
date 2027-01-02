@@ -6,7 +6,12 @@ namespace OpsMind.Modules.AiOrchestration;
 /// <summary>The one way to the language model. Everything that asks it waits in the same queue and has its answers checked.</summary>
 internal sealed class ModelQueue(IChatClient model)
 {
-    private const int Attempts = 2;
+    public const int Attempts = 2;
+    public const int MaxAnswerTokens = 700;
+
+    // shortcut: what eng/ollama.ps1 gives the model, make it a setting when a model with less is used. A server may cut longer requests without saying so.
+    public const int ContextTokens = 8_192;
+
     private const int MaxRunningAndWaiting = 3;
 
     // Loading a model from a slow disk takes minutes; an answer after that takes seconds.
@@ -19,7 +24,7 @@ internal sealed class ModelQueue(IChatClient model)
     public static ChatOptions Options(string name, string schema) => new()
     {
         Temperature = 0,
-        MaxOutputTokens = 700,
+        MaxOutputTokens = MaxAnswerTokens,
         Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None },
         ResponseFormat = ChatResponseFormat.ForJsonSchema(JsonDocument.Parse(schema).RootElement.Clone(), name),
     };

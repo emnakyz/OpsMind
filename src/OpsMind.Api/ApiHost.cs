@@ -108,6 +108,9 @@ public static class ApiHost
             app.MapSessionEndpoints(texts, model);
         }
 
+        // The queue of the model has three places. With accounts one of them always stays for another tenant.
+        var modelSlots = TenantSlots.Create(perTenant: connectionString is null ? 3 : 2, total: 3);
+
         app.MapIncidentEndpoints(getTenant, texts);
         if (connectionString is not null)
         {
@@ -116,13 +119,13 @@ public static class ApiHost
             app.MapSearchEndpoint(getTenant, texts, searchSlots);
             if (model)
             {
-                app.MapAnswerEndpoint(getTenant, texts, searchSlots);
+                app.MapAnswerEndpoint(getTenant, texts, searchSlots, modelSlots);
             }
         }
 
         if (model)
         {
-            app.MapExplanationEndpoint(getTenant, texts);
+            app.MapExplanationEndpoint(getTenant, texts, modelSlots);
         }
 
         return app;

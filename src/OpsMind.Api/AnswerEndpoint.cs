@@ -9,7 +9,7 @@ namespace OpsMind.Api;
 
 internal sealed record AnswerRequest(string? Question);
 
-/// <param name="Sources">What the model was given, also when there is no answer. Empty when the search found nothing.</param>
+/// <param name="Sources">Exactly what the model was given, also when there is no answer. Empty when the search found nothing.</param>
 /// <param name="MeaningSearched">False when only words were searched.</param>
 internal sealed record AnswerResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<ExplanationOutcome>))] ExplanationOutcome Outcome,
@@ -31,9 +31,11 @@ internal static class AnswerEndpoint
     /// <param name="app">The host.</param>
     /// <param name="tenantOf">The tenant of the session. Never read the tenant from the request.</param>
     /// <param name="texts">The texts of the host.</param>
-    /// <param name="slots">Shared by everything that searches.</param>
+    /// <param name="searchSlots">Shared by everything that searches.</param>
+    /// <param name="modelSlots">Shared by everything that asks the language model.</param>
     public static void MapAnswerEndpoint(
-        this WebApplication app, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts, PartitionedRateLimiter<TenantId> slots) =>
+        this WebApplication app, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts,
+        PartitionedRateLimiter<TenantId> searchSlots, PartitionedRateLimiter<TenantId> modelSlots) =>
         app.MapPost("/api/v1/answers", async Task<Results<Ok<AnswerResponse>, ProblemHttpResult>> (
             AnswerRequest request, HttpContext context, IDocumentSearch search, IAnswerer answerer, CancellationToken cancellationToken) =>
         {
@@ -43,13 +45,20 @@ internal static class AnswerEndpoint
                 return Problem(ApiTexts.InvalidQuestion, StatusCodes.Status400BadRequest);
             }
 
-            var searched = await SearchEndpoint.SearchAsync(app, slots, search, tenantOf(context), question, texts[language], cancellationToken);
+            var tenant = tenantOf(context);
+            var searched = await SearchEndpoint.SearchAsync(app, searchSlots, search, tenant, question, texts[language], cancellationToken);
             if (searched.Result is not Ok<SearchResult> { Value: { } found })
             {
                 return (ProblemHttpResult)searched.Result;
             }
 
             var hits = found.Results.Take(MaxSources).ToList();
+            using var slot = hits.Count == 0 ? null : modelSlots.AttemptAcquire(tenant);
+            if (slot is { IsAcquired: false })
+            {
+                return Problem(ApiTexts.ModelBusy, StatusCodes.Status429TooManyRequests);
+            }
+
             try
             {
                 var answer = await answerer.AnswerAsync(
@@ -57,7 +66,7 @@ internal static class AnswerEndpoint
                 return TypedResults.Ok(new AnswerResponse(
                     answer.Outcome,
                     answer.Sentences,
-                    [.. hits.Select((hit, index) => new AnswerResponseSource(index + 1, hit.DocumentId, hit.DocumentName, hit.Place, hit.Text))],
+                    [.. answer.Sources.Zip(hits, (source, hit) => (source, hit)).Select((sent, index) => new AnswerResponseSource(index + 1, sent.hit.DocumentId, sent.hit.DocumentName, sent.hit.Place, sent.source.Text))],
                     found.MeaningSearched));
             }
             catch (ModelBusyException)

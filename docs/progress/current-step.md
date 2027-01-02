@@ -42,6 +42,8 @@ Demo yolu tamamlandı. **M1 Identity ve Tenancy** (ADR 0007) PR 5 ile birleştir
 Sıradaki: **M6** (belgelerden kaynak gösteren yanıtlar). Açık işler: yükleyen kişi kaydedilmiyor (T6); web
 istemcisinde `QuotaExceeded` metni yok (M7 belge ekranı); M3 için `docs/ai-features/` kaydı eksik.
 
+**Sürüm kararı** (2027-01-02): kullanıcı, M7 birleştirildikten sonra `v0.2.0` sürümünün çıkarılmasını istedi.
+
 ## Kullanıcı onayı bekleyenler
 
 ## Alınan kararlar

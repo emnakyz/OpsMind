@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http.HttpResults;
 using OpsMind.BuildingBlocks;
 using OpsMind.Modules.AiOrchestration;
@@ -20,7 +21,12 @@ internal static class ExplanationEndpoints
 
     private const int MaxQuestionLength = 300;
 
-    public static void MapExplanationEndpoint(this WebApplication app, Func<HttpContext, TenantId> getTenant, IReadOnlyDictionary<Language, Texts> texts)
+    /// <param name="app">The host.</param>
+    /// <param name="getTenant">The tenant of the session or of the demo.</param>
+    /// <param name="texts">The texts of the host.</param>
+    /// <param name="modelSlots">Shared by everything that asks the language model.</param>
+    public static void MapExplanationEndpoint(
+        this WebApplication app, Func<HttpContext, TenantId> getTenant, IReadOnlyDictionary<Language, Texts> texts, PartitionedRateLimiter<TenantId> modelSlots)
     {
         app.MapPost("/api/v1/incidents/{id}/explanation", async Task<Results<Ok<ExplanationResponse>, NotFound, ProblemHttpResult>> (
             string id, ExplanationRequest request, HttpContext context, IIncidentQueries incidents, IExplainer explainer, CancellationToken cancellationToken) =>
@@ -42,6 +48,12 @@ internal static class ExplanationEndpoints
             if (incidents.GetReplay(tenant, id, language) is not { } replay || incidents.GetAnalysis(tenant, id, moment, language) is not { } analysis)
             {
                 return TypedResults.NotFound();
+            }
+
+            using var slot = modelSlots.AttemptAcquire(tenant);
+            if (!slot.IsAcquired)
+            {
+                return Problem(ApiTexts.ModelBusy, StatusCodes.Status429TooManyRequests);
             }
 
             try

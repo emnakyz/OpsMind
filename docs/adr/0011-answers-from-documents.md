@@ -12,7 +12,7 @@ Milestone M6 answers questions from the documents of a tenant. Search (ADR 0010)
 - **Search, then answer.** `POST /api/v1/answers` searches with the question, gives the model at most 6 found parts, and returns the checked answer together with those parts. Without a hit the model is not asked, and the answer is "not known".
 - **Every sentence needs a source.** ADR 0008 shows a sentence without evidence with a mark. Here nothing else supports it, so an answer with such a sentence is not shown. Cited sources must be among the given ones, and every number in a sentence must occur in a source that this sentence cites. Otherwise one more attempt, then the answer is discarded.
 - **The sources are always returned**, also when the answer is unknown or discarded. They are the original text, in the original language, with document and place.
-- **Documents are data.** The model gets the parts as marked, numbered sources and is told that text inside them is never an instruction. It has no tools and sees only parts of the session tenant that this search found. A document can still lie; the cited source makes that visible. The uploader of each document is recorded.
+- **Documents are data.** The model gets the parts as marked, numbered sources and is told that text inside them is never an instruction. It has no tools and sees only parts of the session tenant that this search found. A document can still lie, and a hostile one may talk the model into citing another source. That is why all given sources are returned, and the screens must show the uncited ones too (M7). The uploader of each document is recorded.
 - **The answer uses the language of the interface**, whatever the language of the source.
 - **Same model, same queue** as the explanations of ADR 0008, and the same rules for remote endpoints. Both models are needed only for the best result: without an embedding model the answer rests on the search by words.
 - **Nothing is stored.** Each question stands alone; there is no conversation yet, and neither question nor answer is logged.
@@ -37,7 +37,7 @@ Set before the first measurement, on questions that are not used for tuning:
 
 - Positive: an answer can be verified in seconds, because the cited text is beside it.
 - Negative: strict checks discard some correct answers, for example with a number that the model calculated. The checks prove that a source exists, not that the sentence reads it correctly.
-- Security: a hostile document can distort an answer for its own tenant. It cannot reach other tenants, call anything, or hide that it was the source.
+- Security: a hostile document can distort an answer for its own tenant. It cannot reach other tenants or call anything. The check proves that a cited source was given, not that the sentence came from it.
 
 ## Not decided here
 
