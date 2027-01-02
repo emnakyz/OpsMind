@@ -41,9 +41,8 @@ Demo yolu tamamlandı. **M1 Identity ve Tenancy** (ADR 0007) PR 5 ile birleştir
 **M5** (belgelerde arama, ADR 0010; BGE-M3 yalnızca H diskinde) tamamlandı; ölçüm: `docs/ai-features/hybrid-search.md`.
 **M6** (belgelerden kaynaklı yanıtlar, ADR 0011) tamamlandı; ölçüm: `docs/ai-features/answers-from-documents.md`.
 **M7** (belge ve soru ekranları) tamamlandı.
-Sıradaki: `v0.2.0` sürümü, ardından **M8** (kalite ölçümü). M3 için `docs/ai-features/` kaydı eksik.
-
-**Sürüm kararı** (2027-01-02): kullanıcı, M7 birleştirildikten sonra `v0.2.0` sürümünün çıkarılmasını istedi.
+`v0.2.0` 2027-01-02 tarihinde yayımlandı (GitHub sürümü ve GHCR imajı).
+Sıradaki: **M8** (kalite ölçümü). Denenmedi: gerçek modelle cevap ekranı, Word ile yazılmış gerçek bir dosya. M3 için `docs/ai-features/` kaydı eksik.
 
 ## Kullanıcı onayı bekleyenler
 
