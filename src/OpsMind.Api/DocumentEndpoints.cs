@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using OpsMind.BuildingBlocks;
 using OpsMind.Modules.Documents;
+using OpsMind.Modules.Identity;
 
 namespace OpsMind.Api;
 
@@ -21,10 +22,14 @@ internal static class DocumentEndpoints
         var documents = app.MapGroup(Route);
         var slots = TenantSlots.Create(UploadLimits.MaxRunningPerTenant, UploadLimits.MaxRunning);
 
-        documents.MapGet("/", (HttpContext context, IDocuments store, CancellationToken cancellationToken) => store.ListAsync(tenantOf(context), cancellationToken));
+        documents.MapGet("/", async (HttpContext context, IDocuments store, IAccounts accounts, CancellationToken cancellationToken) =>
+        {
+            var tenant = tenantOf(context);
+            return await AddUploadersAsync(await store.ListAsync(tenant, cancellationToken), tenant, accounts, cancellationToken);
+        });
 
         documents.MapPost("/", async Task<Results<Created<DocumentInfo>, Ok<DocumentInfo>, ProblemHttpResult>> (
-            Stream body, [FromHeader(Name = "X-File-Name")] string? fileName, HttpContext context, IDocuments store, CancellationToken cancellationToken) =>
+            Stream body, [FromHeader(Name = "X-File-Name")] string? fileName, HttpContext context, IDocuments store, IAccounts accounts, CancellationToken cancellationToken) =>
         {
             var tenant = tenantOf(context);
             using var slot = slots.AttemptAcquire(tenant);
@@ -62,10 +67,11 @@ internal static class DocumentEndpoints
             }
 
             var result = await store.UploadAsync(tenant, context.User.FindUserId(), Uri.UnescapeDataString(fileName ?? ""), content.ToArray(), cancellationToken);
+            var document = result.Document is null ? null : (await AddUploadersAsync([result.Document], tenant, accounts, cancellationToken))[0];
             return result.Outcome switch
             {
-                UploadOutcome.Created => TypedResults.Created((string?)null, result.Document),
-                UploadOutcome.Exists => TypedResults.Ok(result.Document),
+                UploadOutcome.Created => TypedResults.Created((string?)null, document),
+                UploadOutcome.Exists => TypedResults.Ok(document),
                 UploadOutcome.InvalidName => Problem(ApiTexts.DocumentInvalidName, StatusCodes.Status400BadRequest),
                 UploadOutcome.QuotaExceeded => Problem(ApiTexts.DocumentQuotaExceeded, StatusCodes.Status409Conflict),
                 _ => Problem(ApiTexts.DocumentUnsupportedType, StatusCodes.Status415UnsupportedMediaType),
@@ -81,6 +87,13 @@ internal static class DocumentEndpoints
         documents.MapDelete("/{id:guid}", async Task<Results<NoContent, NotFound>> (
             Guid id, HttpContext context, IDocuments store, CancellationToken cancellationToken) =>
             await store.DeleteAsync(tenantOf(context), id, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound());
+    }
+
+    private static async Task<IReadOnlyList<DocumentInfo>> AddUploadersAsync(
+        IReadOnlyList<DocumentInfo> documents, TenantId tenant, IAccounts accounts, CancellationToken cancellationToken)
+    {
+        var names = await accounts.GetDisplayNamesAsync(tenant, cancellationToken);
+        return [.. documents.Select(document => document with { UploadedBy = document.UploaderId is { } id ? names.GetValueOrDefault(id) : null })];
     }
 
     /// <summary>The one request whose body is a file instead of JSON.</summary>

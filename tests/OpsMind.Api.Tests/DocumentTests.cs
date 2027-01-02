@@ -44,7 +44,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(
-            ["id", "name", "kind", "sizeBytes", "status", "failure", "language", "sections", "uploadedAtUtc"],
+            ["id", "name", "kind", "sizeBytes", "status", "failure", "language", "sections", "uploadedAtUtc", "uploadedBy"],
             document.EnumerateObject().Select(property => property.Name));
         Assert.Equal((name, kind, content.Length), (document.GetProperty("name").GetString(), document.GetProperty("kind").GetString(), document.GetProperty("sizeBytes").GetInt32()));
         Assert.Equal($"[{uploaded}]", (await api.GetJsonAsync(Documents, cookie)).GetRawText());
@@ -111,7 +111,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
     {
         await using var api = await postgres.StartApiAsync();
         var tenant = await postgres.CreateTenantAsync();
-        var (first, second) = (await postgres.CreateUserAsync(tenant), await postgres.CreateUserAsync(tenant));
+        var (first, second) = (await postgres.CreateUserAsync(tenant, "Ada First"), await postgres.CreateUserAsync(tenant, "Ada Second"));
         var (firstCookie, secondCookie) = (await api.SignInAsync(first), await api.SignInAsync(second));
 
         var mine = await api.AddDocumentAsync(firstCookie, "mine.txt", "mine"u8.ToArray());
@@ -120,7 +120,17 @@ public sealed class DocumentTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
         Assert.Equal((1, 1), (await CountAsync(mine, first), await CountAsync(theirs, second)));
-        Assert.DoesNotContain("uploadedBy", (await api.GetJsonAsync(Documents, firstCookie)).GetRawText(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(["Ada Second", "Ada First"], await UploadersAsync());
+        Assert.DoesNotContain("uploaderId", (await api.GetJsonAsync(Documents, firstCookie)).GetRawText(), StringComparison.OrdinalIgnoreCase);
+
+        // An account of another tenant stays unnamed, even when a document points to it.
+        var stranger = await postgres.CreateUserAsync(await postgres.CreateTenantAsync(), "Ada Stranger");
+        await postgres.ExecuteAsync(
+            """UPDATE documents."Documents" SET "UploadedBy" = (SELECT "Id" FROM identity."Accounts" WHERE "Email" = $2) WHERE "Id" = $1""", mine, stranger);
+        Assert.Equal(["Ada Second", null], await UploadersAsync());
+
+        async Task<string?[]> UploadersAsync() =>
+            [.. (await api.GetJsonAsync(Documents, firstCookie)).EnumerateArray().Select(document => document.GetProperty("uploadedBy").GetString())];
 
         Task<int> CountAsync(Guid document, string email) => postgres.ExecuteAsync(
             """

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using OpsMind.BuildingBlocks;
 using OpsMind.Modules.AiOrchestration;
 using OpsMind.Modules.Documents;
+using OpsMind.Modules.Identity;
 
 namespace OpsMind.Api;
 
@@ -18,7 +19,7 @@ internal sealed record AnswerResponse(
     bool MeaningSearched);
 
 /// <param name="Text">Untrusted text of the document.</param>
-internal sealed record AnswerResponseSource(int Number, Guid DocumentId, string DocumentName, SectionPlace Place, string Text);
+internal sealed record AnswerResponseSource(int Number, Guid DocumentId, string DocumentName, SectionPlace Place, string Text, DateTimeOffset UploadedAtUtc, string? UploadedBy);
 
 /// <summary>Answers from the documents of a tenant (ADR 0011). Mapped only with accounts and a language model.</summary>
 internal static class AnswerEndpoint
@@ -37,7 +38,7 @@ internal static class AnswerEndpoint
         this WebApplication app, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts,
         PartitionedRateLimiter<TenantId> searchSlots, PartitionedRateLimiter<TenantId> modelSlots) =>
         app.MapPost("/api/v1/answers", async Task<Results<Ok<AnswerResponse>, ProblemHttpResult>> (
-            AnswerRequest request, HttpContext context, IDocumentSearch search, IAnswerer answerer, CancellationToken cancellationToken) =>
+            AnswerRequest request, HttpContext context, IDocumentSearch search, IAccounts accounts, IAnswerer answerer, CancellationToken cancellationToken) =>
         {
             var language = context.GetLanguage();
             if (request.Question?.Trim() is not { Length: > 0 and <= MaxQuestionLength } question)
@@ -46,7 +47,7 @@ internal static class AnswerEndpoint
             }
 
             var tenant = tenantOf(context);
-            var searched = await SearchEndpoint.SearchAsync(app, searchSlots, search, tenant, question, texts[language], cancellationToken);
+            var searched = await SearchEndpoint.SearchAsync(app, searchSlots, search, accounts, tenant, question, texts[language], cancellationToken);
             if (searched.Result is not Ok<SearchResult> { Value: { } found })
             {
                 return (ProblemHttpResult)searched.Result;
@@ -66,7 +67,8 @@ internal static class AnswerEndpoint
                 return TypedResults.Ok(new AnswerResponse(
                     answer.Outcome,
                     answer.Sentences,
-                    [.. answer.Sources.Zip(hits, (source, hit) => (source, hit)).Select((sent, index) => new AnswerResponseSource(index + 1, sent.hit.DocumentId, sent.hit.DocumentName, sent.hit.Place, sent.source.Text))],
+                    [.. answer.Sources.Zip(hits, (source, hit) => (source, hit)).Select((sent, index) => new AnswerResponseSource(
+                        index + 1, sent.hit.DocumentId, sent.hit.DocumentName, sent.hit.Place, sent.source.Text, sent.hit.UploadedAtUtc, sent.hit.UploadedBy))],
                     found.MeaningSearched));
             }
             catch (ModelBusyException)

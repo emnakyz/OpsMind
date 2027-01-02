@@ -6,6 +6,7 @@ namespace OpsMind.Modules.Documents;
 /// <param name="Failure">Set only when the status is <see cref="DocumentStatus.Failed"/>.</param>
 /// <param name="Language">The code of the detected language, or null when it is not known.</param>
 /// <param name="Sections">How many sections the text has. Zero until the document is ready.</param>
+/// <param name="UploaderId">Null for documents from before it was recorded.</param>
 public sealed record DocumentInfo(
     Guid Id,
     string Name,
@@ -15,7 +16,12 @@ public sealed record DocumentInfo(
     DocumentFailure? Failure,
     string? Language,
     int Sections,
-    DateTimeOffset UploadedAtUtc);
+    DateTimeOffset UploadedAtUtc,
+    [property: JsonIgnore] Guid? UploaderId)
+{
+    /// <summary>The name of the uploader. Filled by the host, because this module knows no accounts.</summary>
+    public string? UploadedBy { get; init; }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<DocumentKind>))]
 public enum DocumentKind

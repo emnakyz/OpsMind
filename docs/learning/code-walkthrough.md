@@ -178,3 +178,12 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
 - **Tuzaklar:** Belge satırlarının başında `| ` vardır; belge bu işaret olmadan satır yazamadığı için kendi kaynağını kapatıp
   yenisini başlatamaz. Ama denetim, cümlenin gerçekten gösterilen kaynaktan geldiğini kanıtlamaz. Ollama'da iki modele izin
   verilmezse her soruda arama modeli bellekten atılır ve arama sessizce yalnızca kelimelere düşer.
+
+### M7 — Belge ve soru ekranları
+- **Önemli dosyalar:** `web/src` içinde `Documents.tsx`, `Finder.tsx`, `Excerpt.tsx`, `useUploads.ts`, `useQuestion.ts`.
+- **Kod akışı:** Sayfa adresteki `?page=documents` ile açılır, router kütüphanesi yoktur. Yükleme kuyruğu `Workspace` içinde durur;
+  kullanıcı olaylara geçse de yükleme sürer, başka hesap açılırsa kuyruk boşalır.
+- **Karar ve gerekçe:** Yanıtta kullanılmayan kaynaklar da görünür, çünkü zararlı bir belge modele başka bir kaynağı
+  gösterttirebilir. Her kaynakta yükleyen ve tarih vardır, çünkü iki belgenin adı aynı olabilir.
+- **Tuzaklar:** Belgeden gelen her metin düz metin olarak ve `bdi` içinde çizilir; yön işaretleri arayüzün metnini karıştıramaz.
+  20 MB sınırı tarayıcıda da denetlenir, çünkü sunucu büyük dosyanın bağlantısını kapatır ve neden ekrana ulaşmaz.

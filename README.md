@@ -28,17 +28,16 @@ so you can see what could have been known at each moment, without hindsight.
 |---|---|---|
 | Incident Replay screen | Interactive timeline, evidence, hypotheses and next steps for any moment. Keyboard and touch, light and dark | Working (demo data) |
 | Incident Replay API | Timeline, analysis as of any moment, turning points and similar past incidents. Rule-based: it does not call a language model and knows two causes | Working (demo data) |
-| Questions about a moment (experimental) | A language model on your own computer answers from the known evidence. Every answer is checked, and unchecked text is never shown. Off by default | Working (after v0.1.0) |
-| Document upload | PDF, DOCX, Markdown, text and log files become sections of text with a page, heading or line range, processed by a separate worker. API only, needs accounts | Working (after v0.1.0) |
-| Accounts and tenant isolation | Sign-in with a server-side session, lockout, accounts and tenants created by an operator. Off in the demo | Working (after v0.1.0) |
+| Questions about a moment (experimental) | A language model on your own computer answers from the known evidence. Every answer is checked, and unchecked text is never shown. Off by default | Working (v0.2.0) |
+| Document upload | PDF, DOCX, Markdown, text and log files become sections of text with a page, heading or line range, processed by a separate worker. Needs accounts | Working (v0.2.0) |
+| Accounts and tenant isolation | Sign-in with a server-side session, lockout, accounts and tenants created by an operator. Off in the demo | Working (v0.2.0) |
 | API host | Health endpoints, structured logs, OpenAPI document, rate limit, body size limit, security headers | Working |
 | Module boundaries | Architecture tests that fail when a module depends on another module, or when a new project is left out of the checks | Working |
 | Build policy | Pinned SDK, central package versions, warnings as errors, NuGet vulnerability audit during restore | Working |
 | Continuous integration | Build and test in Debug and Release, end-to-end tests, NuGet and npm audit, secret scan of the full history | Working |
 | Language support | Interface, API and analysis texts. Turkish by default, English in full | Working |
-| Search in documents | Finds parts of Turkish and English documents by words and, with an optional local model, by meaning across both languages. API only, needs accounts | Working (after v0.1.0) |
-| Answers from documents | Short answers in which every sentence names its source, or "not known". Needs accounts and an optional local model. API only | Working (after v0.1.0) |
-| Screens for documents and answers | Upload, search and questions in the web application | Planned (M7) |
+| Search in documents | Finds parts of Turkish and English documents by words and, with an optional local model, by meaning across both languages. Needs accounts | Working (v0.2.0) |
+| Answers from documents | Short answers in which every sentence names its source, or "not known". Shows all sources with uploader and date. Needs accounts and an optional local model | Working (v0.2.0) |
 | Evaluation | Golden dataset, groundedness and citation metrics | Planned (M8) |
 | Model-assisted incident analysis | Triage, diagnostic reasoning, action plans | Planned (M9) |
 | Tools and approvals | Tool calls with side effects run only after human approval | Planned (M10) |
@@ -116,7 +115,7 @@ The quickest way is the [demo in your browser](https://emnakyz.github.io/OpsMind
 Docker, open <http://127.0.0.1:8080> after:
 
 ```shell
-docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/emnakyz/opsmind:0.1.0
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/emnakyz/opsmind:0.2.0
 ```
 
 To run it from source:
@@ -169,7 +168,7 @@ sessions and isolation work is described in [ADR 0007](docs/adr/0007-identity-an
 
 ### Documents
 
-With accounts, documents can be uploaded through the API. A second process turns them into text. Files are untrusted, so
+With accounts, the page "Documents" takes files, searches in them and answers questions. A second process turns them into text. Files are untrusted, so
 they are never opened inside the API ([ADR 0009](docs/adr/0009-document-ingestion.md)):
 
 ```powershell

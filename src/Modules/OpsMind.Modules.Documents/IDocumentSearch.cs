@@ -18,7 +18,19 @@ public interface IDocumentSearch
 public sealed record SearchResult(bool MeaningSearched, IReadOnlyList<SearchHit> Results);
 
 /// <param name="Text">Untrusted text of the document: a section or a part of it.</param>
-public sealed record SearchHit(Guid DocumentId, string DocumentName, SectionPlace Place, string Text, IReadOnlyList<SearchMatch> MatchedBy);
+/// <param name="UploaderId">Null for documents from before it was recorded.</param>
+public sealed record SearchHit(
+    Guid DocumentId,
+    string DocumentName,
+    SectionPlace Place,
+    string Text,
+    IReadOnlyList<SearchMatch> MatchedBy,
+    DateTimeOffset UploadedAtUtc,
+    [property: JsonIgnore] Guid? UploaderId)
+{
+    /// <summary>The name of the uploader, because two documents can have the same name. Filled by the host, because this module knows no accounts.</summary>
+    public string? UploadedBy { get; init; }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<SearchMatch>))]
 public enum SearchMatch

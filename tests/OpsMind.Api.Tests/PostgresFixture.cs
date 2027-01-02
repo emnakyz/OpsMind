@@ -50,10 +50,10 @@ public sealed partial class PostgresFixture : IAsyncLifetime
             "--RateLimit:SearchesPerMinute", "1000", "--RateLimit:AnswersPerMinute", "1000", .. args]);
 
     /// <summary>Creates a user with <see cref="Password"/> and returns the e-mail address.</summary>
-    public async Task<string> CreateUserAsync(Guid tenant)
+    public async Task<string> CreateUserAsync(Guid tenant, string name = "Ada Test")
     {
         var email = $"user-{Guid.NewGuid():N}@example.com";
-        await RunAsync(ConnectionString, "create-user", "--tenant", tenant.ToString(), "--email", email, "--name", "Ada Test");
+        await RunAsync(ConnectionString, "create-user", "--tenant", tenant.ToString(), "--email", email, "--name", name);
         return email;
     }
 

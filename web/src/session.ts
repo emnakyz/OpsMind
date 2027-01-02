@@ -12,6 +12,8 @@ export interface Session {
   user: User | null;
   /** Whether a language model can be asked. */
   explanations: boolean;
+  /** Whether it also answers from documents. */
+  answers: boolean;
 }
 
 export type SessionState =
@@ -41,7 +43,7 @@ async function request(method: 'GET' | 'POST' | 'DELETE', language: string, body
 }
 
 const readSession = async (language: string): Promise<Session> =>
-  EXPORTED ? { mode: 'Demo', user: null, explanations: false } : (await request('GET', language)).json();
+  EXPORTED ? { mode: 'Demo', user: null, explanations: false, answers: false } : (await request('GET', language)).json();
 
 export function useSession(language: string) {
   const [current, setCurrent] = useState<SessionState>({ state: 'loading' });

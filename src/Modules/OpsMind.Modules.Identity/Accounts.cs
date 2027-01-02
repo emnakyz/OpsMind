@@ -39,6 +39,9 @@ internal sealed class Accounts(
         return [.. (await users.CreateAsync(account, password)).Errors.Select(error => error.Code)];
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(TenantId tenantId, CancellationToken cancellationToken) =>
+        await database.Accounts.Where(account => account.TenantId == tenantId.Value).ToDictionaryAsync(account => account.Id, account => account.DisplayName, cancellationToken);
+
     public async Task<Account?> CheckPasswordAsync(string email, string password, CancellationToken cancellationToken)
     {
         var normalizedEmail = Normalize(email);

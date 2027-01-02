@@ -57,9 +57,11 @@ Out of scope:
 | Malware scan of uploaded documents | None. Type, size and content limits apply, files are parsed in a separate process with a memory limit, and the API never returns an uploaded file | Not scheduled |
 | Access rights below the tenant | Every account of a tenant can search and read all documents of the tenant | M10 |
 | Human approval for tool calls | No tool feature | M10 |
-| Prompt injection defenses, secret and personal data redaction, token budgets | None. A basic request rate limit per client address exists | M13 |
+| Secret and personal data redaction | None. Do not upload real secrets, and think before you set `Ai:AllowRemote` | M13 |
+| Test set for prompt injection, token budgets per tenant | Document text is marked as data, the model has no tools, and answers are checked before they are shown. This limits an injection, it does not prevent one | M13 |
 
-What exists today: a NuGet vulnerability audit that fails the restore, a secret scan of the full history in CI,
+What exists today: server-side sessions with lockout and rate limits, a tenant filter in every query with isolation tests,
+parsing of uploads in a separate process with limits, a NuGet vulnerability audit that fails the restore, a secret scan of the full history in CI,
 ignore rules for common secret files, architecture tests for module boundaries, and API defaults such as loopback
 binding, host filtering and size limits.
 

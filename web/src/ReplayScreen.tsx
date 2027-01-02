@@ -53,9 +53,11 @@ export function ReplayScreen({ incident, events, turningPoints, canAsk }: Props)
   }, [incident.id, now]);
 
   // When the screen closes early, because the session ended or the language changed, the last moment is kept.
-  // Not when another incident was chosen: the address already belongs to that one.
+  // Not when another incident or page was chosen: the address already belongs to that one.
   useEffect(() => () => {
-    const shown = new URLSearchParams(location.search).get('incident');
+    const address = new URLSearchParams(location.search);
+    const shown = address.get('incident');
+    if (address.has('page')) return;
     if (shown === null || shown === incident.id) showInAddress.current();
   }, [incident.id]);
 
