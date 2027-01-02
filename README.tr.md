@@ -241,8 +241,8 @@ Hesaplarla, kişiler API üzerinden destek talebi yazar, sınıflandırır ve si
 önerir. Öncelik her zaman sabit bir tablodan gelir ve kararı insan verir ([ADR 0013](docs/adr/0013-support-requests.md), İngilizce).
 Ayar için kullanılmayan 20 sentetik talebin 20 tanesinde kategori, 16 tanesinde öncelik doğruydu.
 
-`POST /api/v1/requests/{id}/plan` belgelerinizden ilk adımları yazar. Bu bölüm deneyseldir: 7 planın yalnızca 4 tanesi belgedeki bütün
-adımları içeriyordu ([ayrıntılar ve bilinen hatalar](docs/ai-features/support-requests.md), İngilizce).
+`POST /api/v1/requests/{id}/plan` belgelerinizden ilk adımları yazar. Bu bölüm deneyseldir: 7 planın yalnızca 4 tanesi, yeni yazılan
+taleplerde ise 4 planın yalnızca 1 tanesi belgedeki bütün adımları içeriyordu ([ayrıntılar ve bilinen hatalar](docs/ai-features/support-requests.md), İngilizce).
 
 ## Derleme ve test
 

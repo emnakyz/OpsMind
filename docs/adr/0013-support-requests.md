@@ -40,7 +40,7 @@ The categories are access, network, device, application, database, security and 
 
 ## Measures and targets
 
-Set before the first measurement, on 20 synthetic requests in both languages (`eng/golden/requests.json`) that are not used for tuning; 20 others are.
+The targets were set before the first measurement. The measure for plans was made more exact after a review of the script, before its results were known. They apply to 20 synthetic requests in both languages (`eng/golden/requests.json`) that are not used for tuning; 20 others are.
 
 | Measure | Target |
 |---|---|
@@ -60,7 +60,8 @@ Set before the first measurement, on 20 synthetic requests in both languages (`e
 
 - A proposal usually needs one call of the model and a plan up to six, twice as many when answers are refused. Both are made only when somebody asks for them.
 - The reviewer is the same small model. It removed 14 of 14 planted wrong steps of the test requests and 11 of 13 of the others, so it helps and does not guarantee.
-- Plans miss their target: 4 of 7 were complete. They are marked as experimental until they reach it ([measurement](../ai-features/support-requests.md)).
+- Plans miss their target: 4 of 7 were complete, and 1 of the 4 that were new after the last change. The review compares a step with its source, not with the request, so a step for another
+  situation can pass. They are marked as experimental until they reach it ([measurement](../ai-features/support-requests.md)).
 - A request is untrusted text like a document. It can distort a proposal, but it cannot set a priority directly or start anything.
 
 ## Not decided here

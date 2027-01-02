@@ -238,7 +238,7 @@ request it rests on. The priority always comes from a fixed table, and a person 
 Of 20 synthetic requests that were not used for tuning, the category was right for 20 and the priority for 16.
 
 `POST /api/v1/requests/{id}/plan` writes the first steps from your documents. This part is experimental: only 4 of 7 plans mentioned
-every step of the document ([details and known mistakes](docs/ai-features/support-requests.md)).
+every step of the document, and only 1 of 4 for new requests ([details and known mistakes](docs/ai-features/support-requests.md)).
 
 ## Build and test
 
