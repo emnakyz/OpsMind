@@ -29,7 +29,15 @@ function write(name, value) {
   // An own file for each process: a report can run while the watcher measures.
   const temporary = `${fileFor(name)}.${process.pid}.tmp`;
   writeFileSync(temporary, `window.${name} = ${JSON.stringify(value, null, 1)};\n`);
-  renameSync(temporary, fileFor(name));
+  // Windows refuses while another process or the browser has the file open, which takes milliseconds.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return renameSync(temporary, fileFor(name));
+    } catch (error) {
+      if (attempt === 50 || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
 }
 
 function report(args) {
