@@ -1,6 +1,6 @@
 # Hybrid search in documents
 
-Status: server side implemented (M5), no screen yet. Decision: [ADR 0010](../adr/0010-hybrid-search.md).
+Status: implemented (M5, screen M7). Decision: [ADR 0010](../adr/0010-hybrid-search.md).
 
 | Aspect | Answer |
 |---|---|

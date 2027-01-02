@@ -1,6 +1,6 @@
 # Answers from documents
 
-Status: server side implemented (M6), no screen yet. Decision: [ADR 0011](../adr/0011-answers-from-documents.md).
+Status: implemented (M6, screen M7). Decision: [ADR 0011](../adr/0011-answers-from-documents.md).
 
 | Aspect | Answer |
 |---|---|
@@ -23,7 +23,7 @@ Status: server side implemented (M6), no screen yet. Decision: [ADR 0011](../adr
 | Discarded by the checks | | 0 | 0 |
 | Sentences with a valid source | 100 % | 100 % | 100 % |
 
-An answer took 1.6 seconds (median). Before that the model was loaded from a slow disk, which took about three minutes. With the memory nearly full it once did not load at all; the API then reports that the model is unavailable.
+An answer took 1.6 seconds (median). Before that the model was loaded from a slow disk, which took about three minutes. On a busy machine it took longer than the six minutes a question waits; the screen then says that the model cannot be reached, and search goes on with words.
 
 The questions are in `eng/answer-questions.json` and `eng/answer-questions-heldout.json`. Once the held-out ones are used for tuning, they need successors.
 

@@ -29,17 +29,16 @@ içine karışmadan görürsünüz.
 |---|---|---|
 | Incident Replay ekranı | Seçilen her an için etkileşimli zaman çizelgesi, kanıtlar, hipotezler ve sonraki adımlar. Klavye ve dokunmatik kullanım, açık ve koyu tema | Çalışıyor (demo verisi) |
 | Incident Replay API'si | Zaman çizelgesi, seçilen ana ait analiz, dönüm noktaları ve geçmişteki benzer olaylar. Kural tabanlıdır: dil modeli çağırmaz ve iki neden tanır | Çalışıyor (demo verisi) |
-| Bir ana dair sorular (deneysel) | Kendi bilgisayarınızdaki bir dil modeli, bilinen kanıtlardan yanıt verir. Her yanıt denetlenir, denetlenmemiş metin gösterilmez. Varsayılan olarak kapalıdır | Çalışıyor (v0.1.0 sonrası) |
-| Belge yükleme | PDF, DOCX, Markdown, metin ve log dosyaları; sayfa, başlık veya satır aralığı belli metin bölümlerine dönüşür. Ayrı bir süreç işler. Yalnızca API, hesap gerektirir | Çalışıyor (v0.1.0 sonrası) |
-| Hesaplar ve kiracı izolasyonu | Sunucu taraflı oturumla giriş, hesap kilitleme, operatörün oluşturduğu hesap ve kiracılar. Demoda kapalıdır | Çalışıyor (v0.1.0 sonrası) |
+| Bir ana dair sorular (deneysel) | Kendi bilgisayarınızdaki bir dil modeli, bilinen kanıtlardan yanıt verir. Her yanıt denetlenir, denetlenmemiş metin gösterilmez. Varsayılan olarak kapalıdır | Çalışıyor (v0.2.0) |
+| Belge yükleme | PDF, DOCX, Markdown, metin ve log dosyaları; sayfa, başlık veya satır aralığı belli metin bölümlerine dönüşür. Ayrı bir süreç işler. Hesap gerektirir | Çalışıyor (v0.2.0) |
+| Hesaplar ve kiracı izolasyonu | Sunucu taraflı oturumla giriş, hesap kilitleme, operatörün oluşturduğu hesap ve kiracılar. Demoda kapalıdır | Çalışıyor (v0.2.0) |
 | API sunucusu | Sağlık kontrolü uç noktaları, yapılandırılmış loglar, OpenAPI belgesi, istek hızı sınırı, istek gövdesi boyut sınırı, güvenlik başlıkları | Çalışıyor |
 | Modül sınırları | Bir modül başka bir modüle bağımlı olduğunda veya yeni bir proje denetimlerin dışında kaldığında başarısız olan mimari testler | Çalışıyor |
 | Derleme kuralları | Sabitlenmiş SDK, merkezi paket sürümleri, hata sayılan uyarılar, restore sırasında NuGet güvenlik açığı denetimi | Çalışıyor |
 | Sürekli entegrasyon | Debug ve Release yapılandırmalarında derleme ve test, uçtan uca testler, NuGet ve npm denetimi, tüm Git geçmişinde gizli bilgi taraması | Çalışıyor |
 | Dil desteği | Arayüz, API ve analiz metinleri. Varsayılan dil Türkçe, eksiksiz İngilizce desteği | Çalışıyor |
-| Belgelerde arama | Türkçe ve İngilizce belgelerin bölümlerini kelimeyle, isteğe bağlı yerel bir modelle iki dil arasında anlama göre de bulur. Yalnızca API, hesap gerektirir | Çalışıyor (v0.1.0 sonrası) |
-| Belgelerden yanıt | Her cümlesi kaynağını gösteren kısa yanıtlar ya da "bilinmiyor". Hesap ve isteğe bağlı yerel model gerektirir. Yalnızca API | Çalışıyor (v0.1.0 sonrası) |
-| Belge ve yanıt ekranları | Web uygulamasında yükleme, arama ve soru sorma | Planlandı (M7) |
+| Belgelerde arama | Türkçe ve İngilizce belgelerin bölümlerini kelimeyle, isteğe bağlı yerel bir modelle iki dil arasında anlama göre de bulur. Hesap gerektirir | Çalışıyor (v0.2.0) |
+| Belgelerden yanıt | Her cümlesi kaynağını gösteren kısa yanıtlar ya da "bilinmiyor". Bütün kaynakları yükleyen ve tarihle gösterir. Hesap ve isteğe bağlı yerel model gerektirir | Çalışıyor (v0.2.0) |
 | Değerlendirme | Referans veri kümesi (golden dataset), kaynağa dayanma (groundedness) ve kaynak gösterme metrikleri | Planlandı (M8) |
 | Model destekli olay analizi | Önceliklendirme (triage), teşhis, aksiyon planları | Planlandı (M9) |
 | Araçlar ve onaylar | Yan etkisi olan araç çağrıları ancak insan onayından sonra çalışır | Planlandı (M10) |
@@ -171,7 +170,7 @@ ve izolasyonun nasıl çalıştığı [ADR 0007](docs/adr/0007-identity-and-tena
 
 ### Belgeler
 
-Hesaplarla çalışırken API üzerinden belge yükleyebilirsiniz. İkinci bir süreç bunları metne dönüştürür. Yüklenen dosyalar
+Hesaplarla çalışırken "Belgeler" sayfasından dosya yükleyebilir, içlerinde arayabilir ve soru sorabilirsiniz. İkinci bir süreç bunları metne dönüştürür. Yüklenen dosyalar
 güvenilmez kabul edilir, bu yüzden API'nin içinde hiç açılmaz ([ADR 0009](docs/adr/0009-document-ingestion.md),
 İngilizce):
 

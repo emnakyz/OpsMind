@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Screens to upload documents, search in them and ask questions, in Turkish and English. Every source shows who uploaded
+  the document and when, also the sources that an answer does not cite.
 - Answers from documents through the API. Every sentence names its source, and an answer that fails the checks is not shown.
 - Search in documents through the API, by words and, with an optional local embedding model, by meaning across Turkish and
   English. Run `migrate` after updating.
