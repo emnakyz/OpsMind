@@ -43,10 +43,10 @@ public enum ExplanationOutcome
 {
     Answered,
 
-    /// <summary>The evidence does not answer the question.</summary>
+    /// <summary>The evidence or the sources do not answer the question.</summary>
     NotKnown,
 
-    /// <summary>The model cited evidence or numbers that do not exist, so its answer was discarded.</summary>
+    /// <summary>The model cited evidence, sources or numbers that do not exist, so its answer was discarded.</summary>
     Discarded,
 }
 

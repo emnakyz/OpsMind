@@ -22,6 +22,9 @@ internal sealed class DocumentRecord
 
     public DateTimeOffset UploadedAtUtc { get; init; }
 
+    /// <summary>The user who added it. Belongs to the Identity module, so there is no foreign key. Null for documents from before this was recorded.</summary>
+    public Guid? UploadedBy { get; init; }
+
     public DocumentStatus Status { get; init; }
 
     public DocumentFailure? Failure { get; init; }

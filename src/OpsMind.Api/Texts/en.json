@@ -1,5 +1,6 @@
 {
   "analysis.invalid-moment": "The query parameter 'at' must be an ISO 8601 timestamp with an offset.",
+  "answer.model-unavailable": "The language model cannot be reached. The search in documents still works.",
   "document.invalid-name": "The file name is missing or cannot be used. It can have at most 255 characters and no slashes or control characters.",
   "document.quota-exceeded": "There is no room for more documents. Delete documents that are no longer needed.",
   "document.too-large": "The file is larger than 20 MB.",

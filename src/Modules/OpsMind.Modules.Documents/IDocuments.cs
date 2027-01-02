@@ -86,7 +86,12 @@ public interface IDocuments
     Task<IReadOnlyList<DocumentInfo>> ListAsync(TenantId tenant, CancellationToken cancellationToken);
 
     /// <summary>Stores a file of at most <see cref="DocumentsModule.MaxFileBytes"/> for the worker. The same content is stored once per tenant.</summary>
-    Task<UploadResult> UploadAsync(TenantId tenant, string name, byte[] content, CancellationToken cancellationToken);
+    /// <param name="tenant">The owner of the document.</param>
+    /// <param name="uploader">The signed-in user, kept with a new document. Null when unknown.</param>
+    /// <param name="name">The name of the file.</param>
+    /// <param name="content">The file.</param>
+    /// <param name="cancellationToken">Ends the upload.</param>
+    Task<UploadResult> UploadAsync(TenantId tenant, Guid? uploader, string name, byte[] content, CancellationToken cancellationToken);
 
     /// <summary>The text in reading order, empty until the document is ready. Null when there is no such document.</summary>
     Task<IReadOnlyList<DocumentSection>?> GetSectionsAsync(TenantId tenant, Guid id, CancellationToken cancellationToken);

@@ -90,6 +90,7 @@ internal static class Accounts
             [
                 new Claim(SessionClaim, sessionId.ToString()),
                 new Claim(TenantClaim, account.TenantId.ToString()),
+                new Claim(ClaimTypes.NameIdentifier, account.Id.ToString()),
                 new Claim(ClaimTypes.Name, account.DisplayName),
                 new Claim(ClaimTypes.Email, account.Email),
             ],
@@ -99,6 +100,9 @@ internal static class Accounts
 
     /// <summary>The only source of the tenant in this mode.</summary>
     public static TenantId GetTenant(this ClaimsPrincipal user) => new(Guid.Parse(user.FindFirstValue(TenantClaim)!));
+
+    /// <summary>The signed-in user. Null for a session from before the cookie carried it.</summary>
+    public static Guid? FindUserId(this ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier) is { } id ? Guid.Parse(id) : null;
 
     /// <summary>The session of a signed-in user, or null.</summary>
     public static Guid? FindSessionId(this ClaimsPrincipal user) => user.FindFirstValue(SessionClaim) is { } id ? Guid.Parse(id) : null;

@@ -1,113 +1,43 @@
 using System.Text;
-using System.Text.Json;
 using Microsoft.Extensions.AI;
 using OpsMind.BuildingBlocks;
 
 namespace OpsMind.Modules.AiOrchestration;
 
-internal sealed class Explainer(IChatClient model) : IExplainer
+internal sealed class Explainer(ModelQueue queue) : IExplainer
 {
-    private const int Attempts = 2;
-    private const int MaxRunningAndWaiting = 3;
-
-    // Loading a model from a slow disk takes minutes; an answer after that takes seconds.
-    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(6);
-
-    // shortcut: per process, use a shared limit when there is more than one instance. The model answers one question at a time.
-    private readonly SemaphoreSlim _turn = new(1, 1);
-    private int _runningAndWaiting;
-
     // The order of the fields matters: a small model that has to say first whether it can answer says no without looking.
-    private static readonly ChatOptions _options = new()
-    {
-        Temperature = 0,
-        MaxOutputTokens = 700,
-        Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None },
-        ResponseFormat = ChatResponseFormat.ForJsonSchema(
-            JsonDocument.Parse("""
-                {
-                  "type": "object",
-                  "properties": {
-                    "relevant": { "type": "array", "items": { "type": "string" } },
-                    "answerable": { "type": "boolean" },
-                    "sentences": {
-                      "type": "array", "minItems": 1, "maxItems": 4,
-                      "items": {
-                        "type": "object",
-                        "properties": { "text": { "type": "string" }, "evidence": { "type": "array", "items": { "type": "string" } } },
-                        "required": ["text", "evidence"], "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": ["relevant", "answerable", "sentences"], "additionalProperties": false
-                }
-                """).RootElement.Clone(),
-            "explanation"),
-    };
+    private static readonly ChatOptions _options = ModelQueue.Options("explanation", """
+        {
+          "type": "object",
+          "properties": {
+            "relevant": { "type": "array", "items": { "type": "string" } },
+            "answerable": { "type": "boolean" },
+            "sentences": {
+              "type": "array", "minItems": 1, "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": { "text": { "type": "string" }, "evidence": { "type": "array", "items": { "type": "string" } } },
+                "required": ["text", "evidence"], "additionalProperties": false
+              }
+            }
+          },
+          "required": ["relevant", "answerable", "sentences"], "additionalProperties": false
+        }
+        """);
 
     public async Task<Explanation> ExplainAsync(Brief brief, string? question, Language language, CancellationToken cancellationToken)
     {
-        try
-        {
-            if (Interlocked.Increment(ref _runningAndWaiting) > MaxRunningAndWaiting)
-            {
-                throw new ModelBusyException();
-            }
-
-            await _turn.WaitAsync(cancellationToken);
-            try
-            {
-                return await AnswerAsync(brief, question, language, cancellationToken);
-            }
-            finally
-            {
-                _turn.Release();
-            }
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _runningAndWaiting);
-        }
-    }
-
-    private async Task<Explanation> AnswerAsync(Brief brief, string? question, Language language, CancellationToken cancellationToken)
-    {
         var evidence = brief.Evidence.ToDictionary(item => ShortId(item.Id), item => item.Id);
         var given = Describe(brief);
-        List<ChatMessage> messages =
-        [
-            new(ChatRole.System, Instructions(language)),
-            new(ChatRole.User, $"{given}\nQuestion: {question ?? "What happened so far, what is the cause as far as it is known, and what comes next?"}"),
-        ];
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_timeout);
-
-        for (var attempt = 0; attempt < Attempts; attempt++)
-        {
-            var answer = await AskAsync(messages, timeout.Token, cancellationToken);
-            if (AnswerCheck.Read(answer, evidence, given) is { } explanation)
-            {
-                return explanation;
-            }
-
-            messages.Add(new(ChatRole.Assistant, answer));
-            messages.Add(new(ChatRole.User, "That answer cites evidence or numbers that were not given. Answer again and use only the given evidence IDs and numbers."));
-        }
-
-        return new Explanation(ExplanationOutcome.Discarded, []);
-    }
-
-    private async Task<string> AskAsync(List<ChatMessage> messages, CancellationToken timeout, CancellationToken caller)
-    {
-        try
-        {
-            return (await model.GetResponseAsync(messages, _options, timeout)).Text;
-        }
-        catch (Exception exception) when (!caller.IsCancellationRequested)
-        {
-            throw new ModelUnavailableException(exception);
-        }
+        return await queue.AskAsync(
+            _options,
+            Instructions(language),
+            $"{given}\nQuestion: {question ?? "What happened so far, what is the cause as far as it is known, and what comes next?"}",
+            answer => AnswerCheck.Read(answer, evidence, given),
+            "That answer cites evidence or numbers that were not given. Answer again and use only the given evidence IDs and numbers.",
+            cancellationToken) ?? new Explanation(ExplanationOutcome.Discarded, []);
     }
 
     // The ID inside its incident is enough and is easier to copy without a mistake.
