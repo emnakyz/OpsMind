@@ -105,10 +105,11 @@ internal sealed class ChunkRecord
     /// <summary>The language of the document, which decides how its words are indexed.</summary>
     public string? Language { get; init; }
 
-    /// <summary>The model that made the embedding. Null without one.</summary>
+    /// <summary>The model that made the embedding, or that made none because it refuses the text. Null while the chunk waits for its first model.</summary>
     public string? EmbeddingModel { get; init; }
 
-    public DateTimeOffset? EmbeddingFailedAtUtc { get; init; }
+    /// <summary>How often a working model refused the text. After the first time it is tried alone.</summary>
+    public int EmbeddingFailures { get; init; }
 }
 
 internal sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> options) : DbContext(options)
@@ -128,6 +129,10 @@ internal sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> op
     // The history table lives in the schema of the module, so that modules migrate independently.
     public static void Configure(DbContextOptionsBuilder options, string? connectionString) =>
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", Schema));
+
+    /// <summary>Lets others that want to add something to the tenant wait until the end of the transaction.</summary>
+    public Task LockTenantAsync(Guid tenant, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({tenant}::text, 0))", cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

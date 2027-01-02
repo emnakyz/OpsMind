@@ -267,7 +267,262 @@ public sealed class SearchTests(PostgresFixture postgres)
 
         await WorkAsync(model);
 
-        Assert.Equal(39, model.Embedded.Sum(texts => texts.Length));
+        Assert.Equal(39, model.Embedded.SelectMany(texts => texts).Count(text => text.StartsWith("a.md", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Refused_texts_cost_other_tenants_nothing_and_are_given_up()
+    {
+        await using var model = await FakeModel.StartAsync();
+        await WorkAsync(model);
+        var asked = new List<string[]>();
+        model.Behavior = async context =>
+        {
+            var texts = await FakeModel.ReadTextsAsync(context);
+            asked.Add(texts);
+            context.Response.StatusCode = 500;
+            if (!texts.Any(text => text.Contains("poison", StringComparison.Ordinal)))
+            {
+                context.Response.StatusCode = 200;
+                await FakeModel.WriteVectorsAsync(context, [.. texts.Select(_ => Enumerable.Repeat(1f, 1024).ToArray())]);
+            }
+        };
+        await using var api = await postgres.StartApiAsync();
+        await AddAsync(api, await SignInToNewTenantAsync(api), "refused.md", Sections(20, "poison"));
+        await AddAsync(api, await SignInToNewTenantAsync(api), "good.md", Sections(40, "harmless"));
+
+        await WorkAsync(model);
+
+        Assert.Equal([16, 16, 8], BatchesOf("good.md"));
+        Assert.True(asked.FindLastIndex(texts => texts[0].StartsWith("good.md", StringComparison.Ordinal)) < asked.FindIndex(texts => texts is [var text] && text.StartsWith("refused.md", StringComparison.Ordinal)));
+        // Twice together with others, which were all refused, and then each of them twice alone.
+        Assert.Equal([16, 4, .. Enumerable.Repeat(1, 40)], BatchesOf("refused.md"));
+
+        asked.Clear();
+        await WorkAsync(model);
+        Assert.Empty(asked);
+
+        // Another model may be able to.
+        await WorkAsync(model, "another");
+        Assert.Equal([16, 4], BatchesOf("refused.md").Take(2));
+
+        IEnumerable<int> BatchesOf(string name) => asked.Where(texts => texts[0].StartsWith(name, StringComparison.Ordinal)).Select(texts => texts.Length);
+    }
+
+    [Fact]
+    public async Task Model_that_is_off_costs_nobody_a_turn()
+    {
+        await using var model = await FakeModel.StartAsync();
+        await WorkAsync(model);
+        model.Embedded.Clear();
+        await using var api = await postgres.StartApiAsync();
+        await AddAsync(api, await SignInToNewTenantAsync(api), "first.md", Sections(20, "text"));
+        await AddAsync(api, await SignInToNewTenantAsync(api), "second.md", Sections(20, "text"));
+        model.Behavior = context =>
+        {
+            context.Response.StatusCode = 503;
+            return Task.CompletedTask;
+        };
+        await WorkAsync(model);
+        await WorkAsync(model);
+
+        model.Behavior = null;
+        await WorkAsync(model);
+
+        Assert.Equal(["first.md 16", "second.md 16", "first.md 4", "second.md 4"], model.Embedded.Select(texts => $"{texts[0].Split('\n')[0]} {texts.Length}"));
+    }
+
+    [Fact]
+    public async Task Trouble_with_the_embedding_never_stops_the_reading()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var cookie = await SignInToNewTenantAsync(api);
+        await AddAsync(api, cookie, "first.txt", "first");
+        await postgres.ProcessDocumentsAsync();
+        var broken = new BrokenEmbedder();
+        await using var services = new ServiceCollection().AddLogging().AddDocumentsModule(postgres.ConnectionString).AddSingleton<ITextEmbedder>(broken).BuildServiceProvider();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+
+        var work = DocumentsModule.ProcessAsync(services, once: false, Guid.NewGuid(), _ => { }, stop.Token);
+        await broken.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
+        var second = await AddAsync(api, cookie, "second.txt", "second");
+        await WaitUntilReadyAsync(api, cookie, second);
+
+        Assert.False(work.IsCompleted);
+        await stop.CancelAsync();
+        Assert.True(await work.WaitAsync(TimeSpan.FromSeconds(10), Cancellation));
+    }
+
+    // Every part of a section carries its heading, and a heading can be as long as a document.
+    [Fact]
+    public async Task Endless_heading_is_cut_for_a_new_and_for_an_old_document()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var cookie = await SignInToNewTenantAsync(api);
+        var words = Enumerable.Range(0, 150_000).Select(number => string.Create(7, number, (word, rest) =>
+        {
+            for (var i = 0; i < word.Length; i++, rest /= 26)
+            {
+                word[i] = (char)('a' + (rest % 26));
+            }
+        }));
+        var endless = await AddAsync(api, cookie, "endless.md", $"# {string.Join(' ', words)}\nneedle");
+        var other = await AddAsync(api, cookie, "other.md", "# Other\nneedle");
+        await postgres.ProcessDocumentsAsync();
+        await CheckAsync();
+
+        await postgres.ExecuteAsync("""DELETE FROM documents."Chunks" WHERE "DocumentId" = ANY($1)""", new[] { endless, other });
+        Assert.Empty(HitsOf(await SearchAsync(api, cookie, "needle")));
+        await PostgresFixture.RunAsync(postgres.ConnectionString, "migrate");
+        await CheckAsync();
+
+        async Task CheckAsync()
+        {
+            Assert.Equal(("Ready", "Ready"), (await api.StateOfAsync(cookie, endless), await api.StateOfAsync(cookie, other)));
+            var results = (await SearchAsync(api, cookie, "needle")).GetProperty("results").EnumerateArray().ToList();
+            Assert.Equal(["endless.md", "other.md"], results.Select(hit => hit.GetProperty("documentName").GetString()).Order(StringComparer.Ordinal));
+            Assert.All(results, hit => Assert.InRange(hit.GetProperty("place").GetProperty("heading").GetString()!.Length, 1, 200));
+        }
+    }
+
+    [Fact]
+    public async Task Tenant_has_room_for_a_limited_number_of_parts()
+    {
+        await using var api = await postgres.StartApiAsync();
+        await postgres.ProcessDocumentsAsync();
+        var cookie = await SignInToNewTenantAsync(api);
+        var first = await AddAsync(api, cookie, "first.md", Sections(2, "needle"));
+        var tooMuch = await AddAsync(api, cookie, "too much.md", Sections(2, "more needle"));
+        var last = await AddAsync(api, cookie, "last.md", Sections(1, "needle"));
+        var other = await SignInToNewTenantAsync(api);
+        var others = await AddAsync(api, other, "other.md", Sections(3, "needle"));
+        await using var services = new ServiceCollection().AddDocumentsModule(postgres.ConnectionString)
+            .AddScoped(provider => new DocumentWorker(provider.GetRequiredService<DocumentsDbContext>()) { MaxChunks = 3 }).BuildServiceProvider();
+
+        await WorkAsync();
+        // Its own parts do not count when a document is processed again.
+        await postgres.ExecuteAsync("""UPDATE documents."Documents" SET "Status" = 'Pending' WHERE "Id" = $1""", first);
+        await WorkAsync();
+
+        Assert.Equal(("Ready", "Failed QuotaExceeded", "Ready"), (await api.StateOfAsync(cookie, first), await api.StateOfAsync(cookie, tooMuch), await api.StateOfAsync(cookie, last)));
+        Assert.Equal("Ready", await api.StateOfAsync(other, others));
+        Assert.Equal(["first.md Words", "first.md Words", "last.md Words"], HitsOf(await SearchAsync(api, cookie, "needle")).Order(StringComparer.Ordinal));
+
+        // The same for a document from before the search.
+        await postgres.ExecuteAsync("""UPDATE documents."Documents" SET "Status" = 'Ready' WHERE "Id" = $1""", tooMuch);
+        await postgres.ExecuteAsync("""INSERT INTO documents."Sections" ("DocumentId", "Number", "Text") VALUES ($1, 1, 'much needle')""", tooMuch);
+        await using var scope = services.CreateAsyncScope();
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<DocumentWorker>().AddMissingChunksAsync(Cancellation));
+        Assert.Equal(3, HitsOf(await SearchAsync(api, cookie, "needle")).Count);
+
+        Task<bool> WorkAsync() => DocumentsModule.ProcessAsync(services, once: true, Guid.NewGuid(), _ => { }, Cancellation);
+    }
+
+    [Fact]
+    public async Task Running_searches_are_limited_per_tenant_and_in_total()
+    {
+        await using var model = await FakeModel.StartAsync();
+        var arrived = new SemaphoreSlim(0);
+        var release = new TaskCompletionSource();
+        model.Behavior = async context =>
+        {
+            arrived.Release();
+            await release.Task;
+            context.Response.StatusCode = 500;
+        };
+        await using var api = await postgres.StartApiAsync(model.EmbeddingSettings());
+        var running = new List<Task<HttpResponseMessage>>();
+        for (var tenant = 1; tenant <= 3; tenant++)
+        {
+            var cookie = await SignInToNewTenantAsync(api);
+            for (var search = 1; search <= 2; search++)
+            {
+                running.Add(PostAsync(api, cookie, "anything"));
+                await arrived.WaitAsync(Cancellation);
+            }
+
+            if (tenant == 1)
+            {
+                using var third = await PostAsync(api, cookie, "anything");
+                Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+                Assert.StartsWith("Other searches", await DetailOfAsync(third));
+            }
+        }
+
+        var other = await SignInToNewTenantAsync(api);
+        using var seventh = await PostAsync(api, other, "anything", "tr");
+        Assert.Equal(HttpStatusCode.TooManyRequests, seventh.StatusCode);
+        Assert.StartsWith("Başka aramalar", await DetailOfAsync(seventh));
+
+        release.SetResult();
+        foreach (var search in running)
+        {
+            using var response = await search;
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        await SearchAsync(api, other, "anything");
+    }
+
+    [Fact]
+    public async Task Search_that_the_database_does_not_finish_is_ended_and_explained()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var cookie = await SignInToNewTenantAsync(api);
+        await using (var connection = new NpgsqlConnection(postgres.ConnectionString))
+        {
+            await connection.OpenAsync(Cancellation);
+            await using var transaction = await connection.BeginTransactionAsync(Cancellation);
+            await using var block = new NpgsqlCommand("""LOCK TABLE documents."Chunks" IN ACCESS EXCLUSIVE MODE""", connection, transaction);
+            await block.ExecuteNonQueryAsync(Cancellation);
+
+            var (english, turkish) = (PostAsync(api, cookie, "anything"), PostAsync(api, cookie, "anything", "tr"));
+
+            Assert.Equal((HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable), ((await english).StatusCode, (await turkish).StatusCode));
+            Assert.StartsWith("The search took too long", await DetailOfAsync(await english));
+            Assert.StartsWith("Arama çok uzun", await DetailOfAsync(await turkish));
+        }
+
+        Assert.Empty(HitsOf(await SearchAsync(api, cookie, "anything")));
+    }
+
+    // It would receive the text although nobody allowed that computer.
+    [Fact]
+    public async Task Model_cannot_send_the_text_on_to_another_server()
+    {
+        await using var elsewhere = await FakeModel.StartAsync();
+        await using var model = await FakeModel.StartAsync(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status307TemporaryRedirect;
+            context.Response.Headers.Location = $"{elsewhere.EmbeddingSettings()[1]}/embeddings";
+            return Task.CompletedTask;
+        });
+        await using var api = await postgres.StartApiAsync(model.EmbeddingSettings());
+
+        var result = await SearchAsync(api, await SignInToNewTenantAsync(api), "anything");
+
+        Assert.False(result.GetProperty("meaningSearched").GetBoolean());
+        Assert.Empty(elsewhere.Embedded);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(5, false)]
+    public async Task Answer_of_the_model_has_a_limited_length(int megabytes, bool accepted)
+    {
+        await using var model = await FakeModel.StartAsync(async context =>
+        {
+            // White space before the answer changes nothing for a reader of JSON.
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(new string(' ', megabytes * 1024 * 1024));
+            var vector = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Enumerable.Repeat(1f, 1024).ToArray().AsSpan()));
+            await context.Response.WriteAsync($$"""{"object":"list","model":"fake","data":[{"object":"embedding","index":0,"embedding":"{{vector}}"}],"usage":{"prompt_tokens":1,"total_tokens":1} }""");
+        });
+        await using var api = await postgres.StartApiAsync(model.EmbeddingSettings());
+
+        var result = await SearchAsync(api, await SignInToNewTenantAsync(api), "anything");
+
+        Assert.Equal(accepted, result.GetProperty("meaningSearched").GetBoolean());
     }
 
     [Fact]
@@ -341,7 +596,7 @@ public sealed class SearchTests(PostgresFixture postgres)
         await using (var services = ServicesWith(model))
         await using (var scope = services.CreateAsyncScope())
         {
-            Assert.Equal(WorkResult.Processed, await scope.ServiceProvider.GetRequiredService<EmbeddingWorker>().EmbedNextAsync(16, Cancellation));
+            Assert.Equal(WorkResult.Processed, await scope.ServiceProvider.GetRequiredService<EmbeddingWorker>().EmbedNextAsync(Cancellation));
         }
 
         Assert.Equal(["replaced.txt Words"], HitsOf(await SearchAsync(api, cookie, "secret")));
@@ -395,8 +650,35 @@ public sealed class SearchTests(PostgresFixture postgres)
         await PostgresFixture.RunAsync(connectionString, "migrate");
 
         var found = await scope.ServiceProvider.GetRequiredService<IDocumentSearch>().SearchAsync(tenant, "sırayla", Cancellation);
-        Assert.Equal(["old.md Yedek", "older.md Yedek"], found.Results.Select(hit => $"{hit.DocumentName} {hit.Place.Heading}").Order(StringComparer.Ordinal));
+        Assert.Equal(["old.md Yedek", "older.md Yedek"], found!.Results.Select(hit => $"{hit.DocumentName} {hit.Place.Heading}").Order(StringComparer.Ordinal));
         Assert.Equal(2, await database.Chunks.CountAsync(Cancellation));
+    }
+
+    [Fact]
+    public async Task Document_that_the_database_refuses_keeps_no_other_from_being_found()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await PostgresFixture.RunAsync(connectionString, "migrate");
+        var tenant = new TenantId(Guid.NewGuid());
+        await using var services = new ServiceCollection().AddLogging().AddDocumentsModule(connectionString).BuildServiceProvider();
+        await using var scope = services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<DocumentsDbContext>();
+        await database.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO documents."Documents" ("Id", "TenantId", "Name", "Kind", "SizeBytes", "Hash", "UploadedAtUtc", "Status", "SectionCount", "Attempts")
+            SELECT gen_random_uuid(), {tenant.Value}, number || '.txt', 'Text', 1, int4send(number), now() + number * interval '1 second', 'Ready', 1, 1 FROM generate_series(1, 3) AS number;
+            INSERT INTO documents."Sections" ("DocumentId", "Number", "Text") SELECT "Id", 1, 'needle in ' || "Name" FROM documents."Documents";
+            ALTER TABLE documents."Chunks" ADD CHECK ("Text" NOT LIKE '%2.txt')
+            """,
+            Cancellation);
+
+        using var output = new StringWriter();
+        var exitCode = await OperatorCommands.RunAsync(["migrate", "--ConnectionStrings:OpsMind", connectionString], () => null, output, TextWriter.Null, Cancellation);
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("too much text: 1.", output.ToString());
+        var found = await scope.ServiceProvider.GetRequiredService<IDocumentSearch>().SearchAsync(tenant, "needle", Cancellation);
+        Assert.Equal(["1.txt", "3.txt"], found!.Results.Select(hit => hit.DocumentName).Order(StringComparer.Ordinal));
     }
 
     public static TheoryData<string> OddQueries =>
@@ -475,8 +757,8 @@ public sealed class SearchTests(PostgresFixture postgres)
             using var turkish = await PostAsync(api, cookie, query, "tr");
 
             Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), (english.StatusCode, turkish.StatusCode));
-            Assert.StartsWith("The search", (await english.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("detail").GetString());
-            Assert.StartsWith("Arama", (await turkish.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("detail").GetString());
+            Assert.StartsWith("The search", await DetailOfAsync(english));
+            Assert.StartsWith("Arama", await DetailOfAsync(turkish));
         }
 
         Assert.Empty(HitsOf(await SearchAsync(api, cookie, $"  {new string('a', 300)}  ")));
@@ -567,12 +849,7 @@ public sealed class SearchTests(PostgresFixture postgres)
         var work = DocumentsModule.ProcessAsync(services, once: false, Guid.NewGuid(), _ => { }, stop.Token);
         await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
         var second = await AddAsync(api, cookie, "second.txt", "second");
-        for (var wait = 0; wait < 100 && await api.StateOfAsync(cookie, second) != "Ready"; wait++)
-        {
-            await Task.Delay(100, Cancellation);
-        }
-
-        Assert.Equal("Ready", await api.StateOfAsync(cookie, second));
+        await WaitUntilReadyAsync(api, cookie, second);
         Assert.False(work.IsCompleted);
         await stop.CancelAsync();
         Assert.True(await work.WaitAsync(TimeSpan.FromSeconds(10), Cancellation));
@@ -597,6 +874,22 @@ public sealed class SearchTests(PostgresFixture postgres)
     private static readonly JsonSerializerOptions _readable = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private static Task<Guid> AddAsync(RunningApi api, string cookie, string name, string text) => api.AddDocumentAsync(cookie, name, Encoding.UTF8.GetBytes(text));
+
+    /// <summary>A document that becomes as many parts.</summary>
+    private static string Sections(int count, string text) => string.Join("\n", Enumerable.Range(1, count).Select(number => $"# Part {number}\n{text}"));
+
+    private static async Task WaitUntilReadyAsync(RunningApi api, string cookie, Guid id)
+    {
+        for (var wait = 0; wait < 100 && await api.StateOfAsync(cookie, id) != "Ready"; wait++)
+        {
+            await Task.Delay(100, Cancellation);
+        }
+
+        Assert.Equal("Ready", await api.StateOfAsync(cookie, id));
+    }
+
+    private static async Task<string?> DetailOfAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("detail").GetString();
 
     private static async Task<JsonElement> SearchAsync(RunningApi api, string cookie, string query)
     {
@@ -626,5 +919,18 @@ public sealed class SearchTests(PostgresFixture postgres)
         var services = new ServiceCollection().AddLogging().AddDocumentsModule(postgres.ConnectionString);
         DocumentEmbedder.AddModels(services, new ConfigurationBuilder().AddCommandLine(model.EmbeddingSettings(name)).Build());
         return services.BuildServiceProvider();
+    }
+
+    private sealed class BrokenEmbedder : ITextEmbedder
+    {
+        public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string Model => "broken";
+
+        public Task<IReadOnlyList<float[]>?> EmbedAsync(IReadOnlyList<string> texts, TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            Asked.TrySetResult();
+            throw new InvalidOperationException();
+        }
     }
 }

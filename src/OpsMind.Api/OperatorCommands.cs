@@ -50,7 +50,12 @@ public static class OperatorCommands
             {
                 await IdentityModule.MigrateAsync(services, cancellationToken);
                 await TenancyModule.MigrateAsync(services, cancellationToken);
-                await DocumentsModule.MigrateAsync(services, cancellationToken);
+                var refused = await DocumentsModule.MigrateAsync(services, cancellationToken);
+                if (refused > 0)
+                {
+                    await output.WriteLineAsync($"Documents that search cannot find, because their text is refused or their tenant has too much text: {refused}.");
+                }
+
                 await output.WriteLineAsync("The database is up to date.");
                 return 0;
             },

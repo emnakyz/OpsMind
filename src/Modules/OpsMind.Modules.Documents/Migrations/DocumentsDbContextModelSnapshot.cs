@@ -38,8 +38,8 @@ namespace OpsMind.Modules.Documents.Migrations
                     b.Property<Guid>("DocumentId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset?>("EmbeddingFailedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<int>("EmbeddingFailures")
+                        .HasColumnType("integer");
 
                     b.Property<string>("EmbeddingModel")
                         .HasColumnType("text");

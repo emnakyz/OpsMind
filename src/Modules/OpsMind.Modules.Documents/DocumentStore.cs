@@ -38,7 +38,7 @@ internal sealed class DocumentStore(DocumentsDbContext database) : IDocuments
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
         // One upload per tenant at a time, so that parallel ones can neither exceed the quota nor store the same file twice.
-        await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({tenant.Value}::text, 0))", cancellationToken);
+        await database.LockTenantAsync(tenant.Value, cancellationToken);
 
         if (await OfTenant(tenant).Where(document => document.Hash == hash).Select(_toInfo).SingleOrDefaultAsync(cancellationToken) is { } existing)
         {

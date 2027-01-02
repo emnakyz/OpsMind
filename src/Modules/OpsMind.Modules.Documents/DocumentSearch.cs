@@ -9,7 +9,10 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
     // Longer than an answer of a loaded model takes, shorter than a person waits.
     private static readonly TimeSpan _modelTimeout = TimeSpan.FromSeconds(10);
 
-    public async Task<SearchResult> SearchAsync(TenantId tenant, string query, CancellationToken cancellationToken)
+    // Far above what the largest tenant needs. Ends a search that waits or that the machine cannot cope with.
+    private static readonly TimeSpan _databaseTimeout = TimeSpan.FromSeconds(5);
+
+    public async Task<SearchResult?> SearchAsync(TenantId tenant, string query, CancellationToken cancellationToken)
     {
         // Like the text of the documents, so that both have the same form. PostgreSQL refuses NUL.
         query = PlainText.Clean(query).Trim();
@@ -19,7 +22,17 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
         }
 
         var vector = embedder is null ? null : (await embedder.EmbedAsync([query], _modelTimeout, cancellationToken))?[0];
-        var rows = await FindAsync(tenant.Value, query, vector is null ? null : EmbeddingWorker.ToSql(vector), embedder?.Model, cancellationToken);
+        List<Row> rows;
+        try
+        {
+            database.Database.SetCommandTimeout(_databaseTimeout);
+            rows = await FindAsync(tenant.Value, query, vector is null ? null : EmbeddingWorker.ToSql(vector), embedder?.Model, cancellationToken);
+        }
+        catch (Exception exception) when (IsTimeout(exception))
+        {
+            return null;
+        }
+
         return new SearchResult(vector is not null, [.. rows.Select(row => new SearchHit(
             row.DocumentId,
             row.Name,
@@ -28,6 +41,10 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
             [.. row.ByWords ? [SearchMatch.Words] : Array.Empty<SearchMatch>(), .. row.ByMeaning ? [SearchMatch.Meaning] : Array.Empty<SearchMatch>()]))]);
     }
 
+    private static bool IsTimeout(Exception? exception) => exception is not null && (exception is TimeoutException || IsTimeout(exception.InnerException));
+
+    // A heading can be as long as the document, so it is cut for the answer.
+    //
     // "typed" holds the words as the parser of PostgreSQL cuts them, without the stop words of both languages. Each word then takes the forms that the column
     // "Words" can hold (see the migration). Joining them with "or" needs the way through text, which is safe because PostgreSQL quotes the words itself.
     //
@@ -58,7 +75,7 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
                 SELECT f.*, c."DocumentId", c."SectionNumber", c."Text",
                     row_number() OVER (PARTITION BY c."DocumentId" ORDER BY f.score DESC, f.meaning_place, f."Id") AS place_in_document
                 FROM fused f JOIN documents."Chunks" c ON c."Id" = f."Id")
-            SELECT p."DocumentId", d."Name", s."Page", s."Heading", s."FromLine", s."ToLine", p."Text",
+            SELECT p."DocumentId", d."Name", s."Page", left(s."Heading", 200) AS "Heading", s."FromLine", s."ToLine", p."Text",
                 p.words_place IS NOT NULL AS "ByWords", p.meaning_place IS NOT NULL AS "ByMeaning"
             FROM placed p JOIN documents."Documents" d ON d."Id" = p."DocumentId"
             JOIN documents."Sections" s ON s."DocumentId" = p."DocumentId" AND s."Number" = p."SectionNumber"

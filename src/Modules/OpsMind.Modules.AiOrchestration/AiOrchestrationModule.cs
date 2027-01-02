@@ -47,7 +47,7 @@ public static class AiOrchestrationModule
                 NetworkTimeout = Timeout.InfiniteTimeSpan, // The explainer and the embedder have the time limits.
                 RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
                 // A proxy from the environment would carry a request for this computer to another one.
-                Transport = new HttpClientPipelineTransport(new HttpClient(new SocketsHttpHandler { UseProxy = !local, AllowAutoRedirect = false })
+                Transport = new HttpClientPipelineTransport(new HttpClient(new BoundedHandler(new SocketsHttpHandler { UseProxy = !local, AllowAutoRedirect = false }))
                 {
                     Timeout = Timeout.InfiniteTimeSpan,
                 }),
@@ -65,5 +65,27 @@ public static class AiOrchestrationModule
         }
 
         return (explainer, embedder);
+    }
+
+    // The client would read an answer of any length into memory.
+    private sealed class BoundedHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        // Far above 16 vectors written as numbers, the longest answer there is.
+        private const long MaxResponseBytes = 4 * 1024 * 1024;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = await base.SendAsync(request, cancellationToken);
+            try
+            {
+                await response.Content.LoadIntoBufferAsync(MaxResponseBytes, cancellationToken);
+                return response;
+            }
+            catch
+            {
+                response.Dispose();
+                throw;
+            }
+        }
     }
 }

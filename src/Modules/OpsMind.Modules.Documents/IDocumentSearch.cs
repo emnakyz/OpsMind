@@ -10,7 +10,8 @@ public interface IDocumentSearch
     /// <param name="tenant">The only tenant whose documents are searched.</param>
     /// <param name="query">A question or words, as typed. One of its words is enough for a match.</param>
     /// <param name="cancellationToken">Ends the search.</param>
-    Task<SearchResult> SearchAsync(TenantId tenant, string query, CancellationToken cancellationToken);
+    /// <returns>Null when the database takes too long.</returns>
+    Task<SearchResult?> SearchAsync(TenantId tenant, string query, CancellationToken cancellationToken);
 }
 
 /// <param name="MeaningSearched">False when there is no model or it did not answer in time. Then only words were searched.</param>

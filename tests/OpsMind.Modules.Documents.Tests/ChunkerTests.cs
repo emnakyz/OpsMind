@@ -55,6 +55,23 @@ public sealed class ChunkerTests
         static string Compact(string text) => string.Concat(text.Where(character => !char.IsWhiteSpace(character)));
     }
 
+    // Copying the rest for every part would take more than 20 GB here.
+    [Fact]
+    public void Effort_grows_with_the_length_only()
+    {
+        var text = string.Concat(Enumerable.Repeat("word ", 1_000_000));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.InRange(Chunker.Split(text, null).Count(), 4_160, 4_190);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100_000_000);
+    }
+
+    [Theory]
+    [InlineData("heading", 7, "heading")]
+    [InlineData("heading", 4, "head")]
+    [InlineData("abc🔥", 4, "abc")]
+    public void Heading_is_shortened_between_characters(string heading, int length, string expected) => Assert.Equal(expected, Chunker.Shorten(heading, length));
+
     [Fact]
     public void Character_is_never_cut_in_half()
     {

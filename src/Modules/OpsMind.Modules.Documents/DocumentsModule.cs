@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging;
 
 namespace OpsMind.Modules.Documents;
 
@@ -11,11 +12,8 @@ public static class DocumentsModule
     /// <summary>The length of every vector. The column has it too, so another length needs a migration.</summary>
     public const int EmbeddingDimensions = 1_024;
 
-    // The batch and then two single chunks: a model that refuses all three is off, and not only unable to take one text.
-    private const int MaxFailures = 3;
-
     private static readonly TimeSpan _pollInterval = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan _modelPause = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _troublePause = TimeSpan.FromSeconds(30);
 
     /// <summary>Adds the module. Search by meaning also needs an <see cref="ITextEmbedder"/>.</summary>
     public static IServiceCollection AddDocumentsModule(this IServiceCollection services, string connectionString)
@@ -30,10 +28,11 @@ public static class DocumentsModule
     }
 
     /// <summary>Brings the schema of the module up to date. Called by an operator command, never at startup.</summary>
-    public static async Task MigrateAsync(IServiceProvider scopedServices, CancellationToken cancellationToken)
+    /// <returns>How many documents search cannot find, because the database refuses their text or the tenant has no room.</returns>
+    public static async Task<int> MigrateAsync(IServiceProvider scopedServices, CancellationToken cancellationToken)
     {
         await scopedServices.GetRequiredService<DocumentsDbContext>().Database.MigrateAsync(cancellationToken);
-        await scopedServices.GetRequiredService<DocumentWorker>().AddMissingChunksAsync(cancellationToken);
+        return await scopedServices.GetRequiredService<DocumentWorker>().AddMissingChunksAsync(cancellationToken);
     }
 
     /// <summary>
@@ -63,9 +62,8 @@ public static class DocumentsModule
                 return true;
             }
 
-            // At the same time, because a model can take minutes. Neither ends by itself unless something is wrong.
+            // At the same time, because a model can take minutes.
             embedding = EmbedAsync(services, once, stop.Token);
-            await await Task.WhenAny(parsing, embedding);
             return await parsing;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -100,26 +98,30 @@ public static class DocumentsModule
 
     private static async Task EmbedAsync(IServiceProvider services, bool once, CancellationToken cancellationToken)
     {
-        var failures = 0;
         while (true)
         {
-            // Ends before the pause, so that waiting holds no connection.
-            WorkResult result;
-            await using (var scope = services.CreateAsyncScope())
+            var result = WorkResult.ModelUnavailable;
+            try
             {
-                // After a failure one by one, which finds the text that the model cannot take and embeds the others.
-                result = await scope.ServiceProvider.GetRequiredService<EmbeddingWorker>().EmbedNextAsync(failures == 0 ? EmbeddingWorker.BatchSize : 1, cancellationToken);
+                // Ends before the pause, so that waiting holds no connection.
+                await using var scope = services.CreateAsyncScope();
+                result = await scope.ServiceProvider.GetRequiredService<EmbeddingWorker>().EmbedNextAsync(cancellationToken);
+            }
+            // Documents are read at the same time, and nothing that happens here may stop that.
+            catch (Exception exception) when (!once && !cancellationToken.IsCancellationRequested)
+            {
+                // The type only: messages can repeat values.
+                services.GetService<ILogger<EmbeddingWorker>>()?.LogWarning("Embedding failed and is tried again: {Cause}", exception.GetBaseException().GetType().Name);
             }
 
-            failures = result == WorkResult.ModelUnavailable ? failures + 1 : 0;
-            if (once && (result == WorkResult.NothingWaiting || failures == MaxFailures))
+            if (once && result is WorkResult.NothingWaiting or WorkResult.ModelUnavailable)
             {
                 return;
             }
 
-            if (failures >= MaxFailures || result is WorkResult.NothingWaiting or WorkResult.OthersAtWork)
+            if (result != WorkResult.Processed)
             {
-                await Task.Delay(failures > 0 ? _modelPause : _pollInterval, cancellationToken);
+                await Task.Delay(result == WorkResult.ModelUnavailable ? _troublePause : _pollInterval, cancellationToken);
             }
         }
     }
