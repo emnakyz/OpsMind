@@ -20,6 +20,7 @@ export function App() {
       <Workspace
         key={user?.email}
         canAsk={current.session.explanations}
+        documents={current.session.mode === 'Accounts' ? { canAnswer: current.session.answers } : null}
         account={user && (
           <div className="account">
             <span className="who">{user.displayName}<small>{user.tenantName}</small></span>

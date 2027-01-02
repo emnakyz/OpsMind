@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { USERS } from './users.js';
 
-type User = (typeof USERS)[keyof typeof USERS];
-
-async function signIn(page: Page, { email, password }: Pick<User, 'email' | 'password'>) {
+async function signIn(page: Page, { email, password }: { email: string; password: string }) {
   await page.getByLabel('E-posta').fill(email);
   await page.getByLabel('Parola').fill(password);
   await page.getByRole('button', { name: 'Giriş yap' }).click();
