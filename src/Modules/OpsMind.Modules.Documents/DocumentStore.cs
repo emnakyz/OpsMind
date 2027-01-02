@@ -17,7 +17,8 @@ internal sealed class DocumentStore(DocumentsDbContext database) : IDocuments
     private const long MaxBytesPerTenant = 1024L * 1024 * 1024;
 
     private static readonly Expression<Func<DocumentRecord, DocumentInfo>> _toInfo = document => new DocumentInfo(
-        document.Id, document.Name, document.Kind, document.SizeBytes, document.Status, document.Failure, document.Language, document.SectionCount, document.UploadedAtUtc);
+        document.Id, document.Name, document.Kind, document.SizeBytes, document.Status, document.Failure, document.Language, document.SectionCount, document.UploadedAtUtc,
+        document.UploadedBy);
 
     public async Task<IReadOnlyList<DocumentInfo>> ListAsync(TenantId tenant, CancellationToken cancellationToken) =>
         await OfTenant(tenant).OrderByDescending(document => document.UploadedAtUtc).ThenBy(document => document.Id).Select(_toInfo).ToListAsync(cancellationToken);
