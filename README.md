@@ -37,7 +37,8 @@ so you can see what could have been known at each moment, without hindsight.
 | Continuous integration | Build and test in Debug and Release, end-to-end tests, NuGet and npm audit, secret scan of the full history | Working |
 | Language support | Interface, API and analysis texts. Turkish by default, English in full | Working |
 | Search in documents | Finds parts of Turkish and English documents by words and, with an optional local model, by meaning across both languages. API only, needs accounts | Working (after v0.1.0) |
-| Answers from documents | Answers with citations, and screens for documents and questions | Planned (M6, M7) |
+| Answers from documents | Short answers in which every sentence names its source, or "not known". Needs accounts and an optional local model. API only | Working (after v0.1.0) |
+| Screens for documents and answers | Upload, search and questions in the web application | Planned (M7) |
 | Evaluation | Golden dataset, groundedness and citation metrics | Planned (M8) |
 | Model-assisted incident analysis | Triage, diagnostic reasoning, action plans | Planned (M9) |
 | Tools and approvals | Tool calls with side effects run only after human approval | Planned (M10) |
@@ -184,6 +185,7 @@ The command restarts its worker when a file crashes it. After an update, run `mi
 | `GET /api/v1/documents/{id}/sections` | The extracted text with its places |
 | `DELETE /api/v1/documents/{id}` | Deletes the file and its text |
 | `POST /api/v1/search` | Finds parts of documents for `{ "query": "..." }` |
+| `POST /api/v1/answers` | Answers `{ "question": "..." }` from the documents. Needs `Ai__Model`, see below |
 
 Invented documents to try are in [`docs/samples`](docs/samples/). Scanned PDFs without text are not readable yet.
 
@@ -219,6 +221,13 @@ $env:Ai__EmbeddingModel = "bge-m3"
 
 In our measurement with 21 questions the right part was among the first three for 20 of them, and for 10 with words
 alone. The set is small; the [details](docs/ai-features/hybrid-search.md) say what it does not show.
+
+### Answers from documents
+
+With `Ai__Model` and accounts, questions about the uploaded documents are answered. An answer is shown only if every
+sentence names a given source and every number occurs in it ([ADR 0011](docs/adr/0011-answers-from-documents.md)). With 21
+questions that were not used for tuning, 13 of 13 were answered from the right document and 7 of 8 without an answer in the
+documents were refused ([details and limits](docs/ai-features/answers-from-documents.md)).
 
 ## Build and test
 

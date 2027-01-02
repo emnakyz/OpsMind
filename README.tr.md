@@ -38,7 +38,8 @@ içine karışmadan görürsünüz.
 | Sürekli entegrasyon | Debug ve Release yapılandırmalarında derleme ve test, uçtan uca testler, NuGet ve npm denetimi, tüm Git geçmişinde gizli bilgi taraması | Çalışıyor |
 | Dil desteği | Arayüz, API ve analiz metinleri. Varsayılan dil Türkçe, eksiksiz İngilizce desteği | Çalışıyor |
 | Belgelerde arama | Türkçe ve İngilizce belgelerin bölümlerini kelimeyle, isteğe bağlı yerel bir modelle iki dil arasında anlama göre de bulur. Yalnızca API, hesap gerektirir | Çalışıyor (v0.1.0 sonrası) |
-| Belgelerden yanıt | Kaynak gösteren yanıtlar, belge ve soru ekranları | Planlandı (M6, M7) |
+| Belgelerden yanıt | Her cümlesi kaynağını gösteren kısa yanıtlar ya da "bilinmiyor". Hesap ve isteğe bağlı yerel model gerektirir. Yalnızca API | Çalışıyor (v0.1.0 sonrası) |
+| Belge ve yanıt ekranları | Web uygulamasında yükleme, arama ve soru sorma | Planlandı (M7) |
 | Değerlendirme | Referans veri kümesi (golden dataset), kaynağa dayanma (groundedness) ve kaynak gösterme metrikleri | Planlandı (M8) |
 | Model destekli olay analizi | Önceliklendirme (triage), teşhis, aksiyon planları | Planlandı (M9) |
 | Araçlar ve onaylar | Yan etkisi olan araç çağrıları ancak insan onayından sonra çalışır | Planlandı (M10) |
@@ -187,6 +188,7 @@ Bir dosya işleyiciyi çökertirse komut onu yeniden başlatır. Güncellemeden 
 | `GET /api/v1/documents/{id}/sections` | Çıkarılan metni yerleriyle verir |
 | `DELETE /api/v1/documents/{id}` | Dosyayı ve metnini siler |
 | `POST /api/v1/search` | `{ "query": "..." }` için belge bölümlerini bulur |
+| `POST /api/v1/answers` | `{ "question": "..." }` sorusunu belgelerden yanıtlar. `Ai__Model` gerektirir, aşağıya bakın |
 
 Denemek için uydurma belgeler [`docs/samples`](docs/samples/) klasöründe. Metin içermeyen taranmış PDF'ler henüz okunamıyor.
 
@@ -223,6 +225,13 @@ $env:Ai__EmbeddingModel = "bge-m3"
 
 21 soruluk ölçümümüzde doğru bölüm 20 soruda ilk üç sonuçtaydı, yalnızca kelimelerle 10 soruda. Soru kümesi küçük;
 ölçümün neyi göstermediği [ayrıntılarda](docs/ai-features/hybrid-search.md) yazıyor (İngilizce).
+
+### Belgelerden yanıt
+
+`Ai__Model` ve hesaplarla, yüklenen belgeler hakkındaki sorular yanıtlanır. Yanıt ancak her cümlesi verilen bir kaynağı
+gösteriyorsa ve içindeki her sayı o kaynakta geçiyorsa gösterilir ([ADR 0011](docs/adr/0011-answers-from-documents.md),
+İngilizce). Ayar için kullanılmayan 21 soruda, yanıtı belgelerde olan 13 sorunun 13 tanesi doğru belgeden yanıtlandı, yanıtı
+olmayan 8 sorunun 7 tanesi reddedildi ([ayrıntılar ve sınırlar](docs/ai-features/answers-from-documents.md), İngilizce).
 
 ## Derleme ve test
 

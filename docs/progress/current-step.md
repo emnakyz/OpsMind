@@ -39,8 +39,9 @@ Demo yolu tamamlandı. **M1 Identity ve Tenancy** (ADR 0007) PR 5 ile birleştir
 **M3** (yerel dil modeliyle denetlenmiş yanıtlar, ADR 0008) PR 6 ile birleştirildi.
 **M4** (belge yükleme, ADR 0009) PR 7 ile birleştirildi.
 **M5** (belgelerde arama, ADR 0010; BGE-M3 yalnızca H diskinde) tamamlandı; ölçüm: `docs/ai-features/hybrid-search.md`.
-Sıradaki: **M6** (belgelerden kaynak gösteren yanıtlar). Açık işler: yükleyen kişi kaydedilmiyor (T6); web
-istemcisinde `QuotaExceeded` metni yok (M7 belge ekranı); M3 için `docs/ai-features/` kaydı eksik.
+**M6** (belgelerden kaynaklı yanıtlar, ADR 0011) tamamlandı; ölçüm: `docs/ai-features/answers-from-documents.md`.
+Sıradaki: **M7** (belge ve soru ekranları). Ekran, kullanılmayan kaynakları ve yükleyen kişiyi de göstermeli (T6); web
+istemcisinde `QuotaExceeded` metni ve `answers` alanı yok; M3 için `docs/ai-features/` kaydı eksik.
 
 **Sürüm kararı** (2027-01-02): kullanıcı, M7 birleştirildikten sonra `v0.2.0` sürümünün çıkarılmasını istedi.
 

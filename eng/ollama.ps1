@@ -25,6 +25,8 @@ $env:OLLAMA_MAX_LOADED_MODELS = '2'
 $env:OLLAMA_NUM_PARALLEL = '1'
 $env:OLLAMA_KEEP_ALIVE = '5m'
 $env:OLLAMA_CONTEXT_LENGTH = '8192'
+# Five minutes are not enough when the disk is slow and the memory nearly full.
+$env:OLLAMA_LOAD_TIMEOUT = '10m'
 try {
     & (Join-Path $cache 'tools\ollama\ollama.exe') @args
 }
