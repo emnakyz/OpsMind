@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A golden set of synthetic documents and questions. CI scores recorded answers of the local models against it and warns
+  below a target or when the recording is out of date ([ADR 0012](docs/adr/0012-recorded-evaluations.md)).
+
+### Fixed
+
+- List marks that some PDF files draw after all other text no longer pile up at the end of a page. Upload such a file
+  again to see the difference.
+
 ## [0.2.0] - 2027-01-02
 
 OpsMind gets accounts and documents: upload runbooks and logs, search in them in Turkish and English, and ask questions

@@ -187,3 +187,14 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
   gösterttirebilir. Her kaynakta yükleyen ve tarih vardır, çünkü iki belgenin adı aynı olabilir.
 - **Tuzaklar:** Belgeden gelen her metin düz metin olarak ve `bdi` içinde çizilir; yön işaretleri arayüzün metnini karıştıramaz.
   20 MB sınırı tarayıcıda da denetlenir, çünkü sunucu büyük dosyanın bağlantısını kapatır ve neden ekrana ulaşmaz.
+
+### M8 — Kalite ölçümü (ADR 0012)
+- **Önemli dosyalar:** `eng/golden/` (sentetik belgeler ve sorular), `eng/answer-eval.mjs` (kaydeder), `eng/eval-score.mjs` (puanlar),
+  `eng/eval-report.mjs` (raporlar), `docs/evaluations/answers.json` (kayıt), CI'da `evaluation` işi.
+- **Kod akışı:** Gerçek modellerin yanıtları yerelde bir kez kaydedilir. CI kaydı her seferinde yeniden puanlar, hedefin altında ya da kayıt
+  eskiyse uyarır. Her soru, doğru yanıtta ve gösterilen kaynakta geçmesi gereken bilgileri taşır.
+- **Karar ve gerekçe:** Model CI'da çalışmaz; her seferinde 4,5 GB indirmek gerekirdi. Yanıtı puanlayan ikinci bir model de yok,
+  çünkü ücretsiz tek seçenek yanıtı yazan küçük modelin kendisi.
+- **Tuzaklar:** `test` soruları talimatı düzeltmek için kullanılırsa `dev` grubuna taşınır ve yerlerine yenisi yazılır. Puanlama, doğru
+  yanıta eklenen yanlış cümleyi yalnızca `never` listesinde varsa görür; kaydı okumak yine gerekir. Kayıt ve sorular bir PR ile
+  değişebildiği için rapor bu metinleri kaçış işaretleriyle yazar, modelin metnini hiç yazmaz.

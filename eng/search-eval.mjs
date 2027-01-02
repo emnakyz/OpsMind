@@ -3,12 +3,11 @@
 //   OPSMIND_EMAIL=... OPSMIND_PASSWORD=... node eng/search-eval.mjs [origin] [--words-only]
 // --words-only compares with the search without a model: start the API without the two settings.
 // The limit of 30 searches per minute makes it wait. RateLimit__SearchesPerMinute=1000 for the API avoids that.
-import fs from 'node:fs';
+import { signIn } from './eval-client.mjs';
 
 const wordsOnly = process.argv.includes('--words-only');
 const origin = process.argv.slice(2).find((argument) => !argument.startsWith('--')) ?? 'http://127.0.0.1:5080';
 const samples = new URL('../docs/samples/', import.meta.url);
-const waitMinutes = 10;
 
 // Question, start of the document name, start of the heading. The gecelik-rapor-isi.txt log has no headings.
 const sameLanguage = [
@@ -45,63 +44,18 @@ const unrelated = [
   'How tall is Mount Everest?',
 ];
 
-const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-let cookie = '';
-let milliseconds = 0;
-
-async function call(method, path, body, headers = { 'Content-Type': 'application/json' }) {
-  for (;;) {
-    const start = performance.now();
-    const response = await fetch(origin + path, { method, body, headers: { ...(body && headers), Cookie: cookie } });
-    if (response.status !== 429) {
-      milliseconds = performance.now() - start;
-      if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
-      return response;
-    }
-    await pause(5);
-  }
-}
-
-const search = async (query) => (await call('POST', '/api/v1/search', JSON.stringify({ query }))).json();
-const list = async () => (await call('GET', '/api/v1/documents')).json();
-
-async function waitFor(what, isDone) {
-  for (const end = Date.now() + waitMinutes * 60_000; !(await isDone()); await pause(2)) {
-    if (Date.now() > end) throw new Error(`Gave up waiting until ${what}. Is the worker running with the same settings as the API?`);
-  }
-}
-
-const { OPSMIND_EMAIL: email, OPSMIND_PASSWORD: password } = process.env;
-if (!email || !password) throw new Error('Set OPSMIND_EMAIL and OPSMIND_PASSWORD to an account of a tenant for tests.');
-const session = await call('POST', '/api/v1/session', JSON.stringify({ email, password }));
-cookie = session.headers.getSetCookie().at(-1).split(';')[0];
-
-const names = fs.readdirSync(samples).filter((name) => name !== 'README.md');
-const known = new Set((await list()).map((document) => document.name));
-for (const name of names.filter((name) => !known.has(name))) {
-  await call('POST', '/api/v1/documents', fs.readFileSync(new URL(name, samples)), { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name) });
-}
-const others = [...known].filter((name) => !names.includes(name));
+const { call, upload } = await signIn(origin);
+const others = await upload([samples], { meaning: !wordsOnly });
 if (others.length) console.log(`Note: the tenant has ${others.length} other documents, which compete with the samples.`);
 
-await waitFor('the samples are ready', async () => {
-  const mine = (await list()).filter((document) => names.includes(document.name));
-  const failed = mine.find((document) => document.status === 'Failed');
-  if (failed) throw new Error(`${failed.name} failed: ${failed.failure}`);
-  return mine.every((document) => document.status === 'Ready');
-});
-
-if (wordsOnly) {
-  if ((await search('test')).meaningSearched) throw new Error('The API has a model. Start it without Ai__EmbeddingModel for --words-only.');
-} else {
-  await waitFor('the API reaches the model', async () => (await search('test')).meaningSearched);
-  // A section asked with its own text is found by meaning as soon as it has its vector.
-  for (const { id, name } of (await list()).filter((document) => names.includes(document.name))) {
-    const sections = await (await call('GET', `/api/v1/documents/${id}/sections`)).json();
-    const last = sections.at(-1).text.slice(0, 300);
-    await waitFor(`${name} is embedded`, async () => (await search(last)).results.some((hit) => hit.documentId === id && hit.matchedBy.includes('Meaning')));
-  }
+let milliseconds = 0;
+async function search(query) {
+  const answer = await call('POST', '/api/v1/search', JSON.stringify({ query }));
+  milliseconds = answer.milliseconds;
+  return answer.json;
 }
+
+if (wordsOnly && (await search('test')).meaningSearched) throw new Error('The API has a model. Start it without Ai__EmbeddingModel for --words-only.');
 
 const times = [];
 async function ask(question) {

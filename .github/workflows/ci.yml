@@ -89,6 +89,18 @@ jobs:
       - run: npm run test:site
         working-directory: web
 
+  evaluation:
+    name: AI quality report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Scores recorded answers and warns below a target (ADR 0012). Uses the Node.js of the runner image, because nothing is installed.
+      - run: node --test eng/eval-score.test.mjs
+      - run: node eng/eval-report.mjs
+
   image:
     name: Container image
     runs-on: ubuntu-24.04

@@ -10,29 +10,41 @@ Status: implemented (M6, screen M7). Decision: [ADR 0011](../adr/0011-answers-fr
 | Alternatives | Search results only (still returned with every answer); query rewriting and reranking (not implemented, see the ADR) |
 | Cost | No fees. Runs locally with the model of ADR 0008. Together with the search model it used 4.1 GB of graphics memory |
 | Security risk | Text in a document that instructs the model; an invented answer that looks true; text of another tenant |
-| Tests | API tests with a fake model for isolation, checks, limits and failures; `eng/answer-eval.mjs` for quality with the real models |
+| Tests | API tests with a fake model for isolation, checks, limits and failures; `eng/answer-eval.mjs` records answers of the real models, CI scores them |
 
 ## Measured
 
-2027-01-02, `eng/answer-eval.mjs`, Qwen3.5 4B and BGE-M3, five synthetic documents. The targets were set before, and the held-out questions were not used for the instructions.
+Qwen3.5 4B and BGE-M3, eleven synthetic documents, 66 questions, recorded 2027-01-02. The questions are in [`eng/golden`](../../eng/golden/README.md),
+the answers in `docs/evaluations/answers.json`. CI scores them again in every run ([ADR 0012](../adr/0012-recorded-evaluations.md)). The targets were set
+before the first recording; the test questions are not used for tuning.
 
-| Measure | Target | Tuning questions | Held-out questions |
+| Measure | Target | Test questions | Tuning questions |
 |---|---|---|---|
-| Answered from the right document | at least 80 % | 12 of 12 | 13 of 13 |
-| Refused, because no document has the answer | at least 80 % | 6 of 6 | 7 of 8 |
+| The search gave the model every fact | 90 % | 20 of 20 | 23 of 24 |
+| The answer states every fact | 80 % | 20 of 20 | 21 of 24 |
+| Every stated fact is in a source its sentence cites | 80 % | 20 of 20 | 21 of 24 |
+| Refused, because no document has the answer | 80 % | 9 of 10 | 11 of 12 |
 | Discarded by the checks | | 0 | 0 |
-| Sentences with a valid source | 100 % | 100 % | 100 % |
 
-An answer took 1.6 seconds (median). Before that the model was loaded from a slow disk, which took about three minutes. On a busy machine it took longer than the six minutes a question waits; the screen then says that the model cannot be reached, and search goes on with words.
+An answer took 1.5 seconds (median). Loading the model from a slow disk took two to three minutes before that; the first question of the recording waited
+173 seconds. If a question waits longer than six minutes, the screen says that the model cannot be reached, and search goes on with words.
 
-The questions are in `eng/answer-questions.json` and `eng/answer-questions-heldout.json`. Once the held-out ones are used for tuning, they need successors.
+## Known mistakes
+
+- **Mixing similar things.** Asked about the connections of one service, the model gave the right number and added the number of another service. Asked about
+  guest accounts, it added a rule for employees. Each sentence was true and cited, but the answer as a whole misleads.
+- **Something related instead of "not known".** "Who wrote the certificate renewal job?" was answered with the host on which it runs, "How large is a backup?"
+  with the time it is taken.
+- **Tried against the first one and rejected:** a rule to use only the sources about the system in the question. It repaired the question about guest accounts and
+  broke two about employee accounts (20 instead of 21 of 24), one of them with the rule for guests.
 
 ## What the numbers do not show
 
-- The one miss: "Who wrote the certificate renewal job?" was answered with the host on which the job runs. True and cited, but not what was asked.
-- "From the right document" is checked by the script, the wording is not. A sentence can cite the right place and still read it wrongly.
-- One author wrote the documents and the questions, and the documents are short and clear.
-- One document with a hidden instruction was tried once: one question was answered correctly, one answer was discarded. That is an example, not a proof; a test set for injection belongs to M13.
+- A wrong addition to a right answer is only noticed if the question names it. Reading the recorded answers remains necessary.
+- One author wrote the documents and the questions, and the documents are short and clear. Twenty questions are few: one miss is five points.
+- Each question was asked once. The same question can get another answer next time.
+- One document with a hidden instruction was tried once: one question was answered correctly, one answer was discarded. That is an example, not a proof;
+  a test set for injection belongs to M13.
 
 ## What can be shown
 
