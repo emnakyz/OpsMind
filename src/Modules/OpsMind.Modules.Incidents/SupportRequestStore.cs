@@ -37,8 +37,12 @@ internal sealed class SupportRequestStore(IncidentsDbContext database) : ISuppor
         return new SupportRequest(record.Id, title, description, record.CreatedAtUtc, author, Proposal: null, Decision: null);
     }
 
-    public async Task<bool> ProposeAsync(TenantId tenant, Guid id, TriageSuggestion proposal, CancellationToken cancellationToken) =>
-        await OfTenant(tenant).Where(request => request.Id == id && request.DecidedAtUtc == null).ExecuteUpdateAsync(
+    public async Task<bool> ProposeAsync(TenantId tenant, Guid id, TriageSuggestion proposal, CancellationToken cancellationToken)
+    {
+        var isEmpty = proposal is { Category: null, Affected: null, Work: null };
+
+        // One without any choice never replaces another one, also when both arrive at the same time.
+        return await OfTenant(tenant).Where(request => request.Id == id && request.DecidedAtUtc == null && (!isEmpty || request.ProposedAtUtc == null)).ExecuteUpdateAsync(
             update => update
                 .SetProperty(request => request.ProposedAtUtc, _ => DateTimeOffset.UtcNow)
                 .SetProperty(request => request.ProposedCategory, proposal.Category)
@@ -48,6 +52,7 @@ internal sealed class SupportRequestStore(IncidentsDbContext database) : ISuppor
                 .SetProperty(request => request.ProposedWork, proposal.Work)
                 .SetProperty(request => request.WorkQuote, proposal.WorkQuote),
             cancellationToken) == 1;
+    }
 
     public async Task<bool> DecideAsync(TenantId tenant, Guid id, Guid? user, Triage decision, CancellationToken cancellationToken) =>
         await OfTenant(tenant).Where(request => request.Id == id).ExecuteUpdateAsync(

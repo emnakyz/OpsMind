@@ -19,6 +19,7 @@ public sealed record SearchResult(bool MeaningSearched, IReadOnlyList<SearchHit>
 
 /// <param name="Text">Untrusted text of the document: a section or a part of it.</param>
 /// <param name="UploaderId">Null for documents from before it was recorded.</param>
+/// <param name="SectionNumber">The <see cref="DocumentSection.Number"/> of the section, because two sections can have the same place.</param>
 public sealed record SearchHit(
     Guid DocumentId,
     string DocumentName,
@@ -26,7 +27,8 @@ public sealed record SearchHit(
     string Text,
     IReadOnlyList<SearchMatch> MatchedBy,
     DateTimeOffset UploadedAtUtc,
-    [property: JsonIgnore] Guid? UploaderId)
+    [property: JsonIgnore] Guid? UploaderId,
+    [property: JsonIgnore] int SectionNumber)
 {
     /// <summary>The name of the uploader, because two documents can have the same name. Filled by the host, because this module knows no accounts.</summary>
     public string? UploadedBy { get; init; }

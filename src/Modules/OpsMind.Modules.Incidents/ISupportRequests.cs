@@ -17,7 +17,7 @@ public interface ISupportRequests
     Task<SupportRequest?> CreateAsync(TenantId tenant, Guid? author, string title, string description, CancellationToken cancellationToken);
 
     /// <summary>Keeps what the model proposed. After a decision the proposal stays as it was, so that both can be compared.</summary>
-    /// <returns>False when there is no such request or a person has decided already.</returns>
+    /// <returns>False when nothing was kept: there is no such request, a person has decided already, or the proposal says nothing and there is one before it.</returns>
     Task<bool> ProposeAsync(TenantId tenant, Guid id, TriageSuggestion proposal, CancellationToken cancellationToken);
 
     /// <summary>Keeps what a person decided. A later decision replaces an earlier one.</summary>

@@ -93,13 +93,13 @@ internal static partial class AnswerCheck
     /// <returns>The words as the text has them, on one line, or null when it does not.</returns>
     public static string? FindQuote(string quote, int minLength, IEnumerable<string> texts)
     {
-        quote = quote.Trim([.. " \t\n|\"'“”.,"]);
+        quote = Gaps().Replace(quote, " ").Trim([.. " \"'“”.,"]);
         if (quote.Length < minLength)
         {
             return null;
         }
 
-        var words = string.Join(@"[\s|]+", Gaps().Split(quote).Select(Regex.Escape));
+        var words = string.Join(@"[\s|]+", quote.Split(' ').Select(Regex.Escape));
         var pattern = $"{(char.IsLetterOrDigit(quote[0]) ? @"(?<![\p{L}\p{N}])" : "")}{words}{(char.IsLetterOrDigit(quote[^1]) ? @"(?![\p{L}\p{N}])" : "")}";
         return texts.Select(text => Regex.Match(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).FirstOrDefault(match => match.Success) is { } found
             ? Spaces().Replace(found.Value, " ")

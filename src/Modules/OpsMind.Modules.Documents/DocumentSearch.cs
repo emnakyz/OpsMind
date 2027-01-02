@@ -40,7 +40,8 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
             row.Text,
             [.. row.ByWords ? [SearchMatch.Words] : Array.Empty<SearchMatch>(), .. row.ByMeaning ? [SearchMatch.Meaning] : Array.Empty<SearchMatch>()],
             row.UploadedAtUtc,
-            row.UploadedBy))]);
+            row.UploadedBy,
+            row.SectionNumber))]);
     }
 
     private static bool IsTimeout(Exception? exception) => exception is not null && (exception is TimeoutException || IsTimeout(exception.InnerException));
@@ -79,7 +80,7 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
                 FROM fused f JOIN documents."Chunks" c ON c."Id" = f."Id")
             SELECT p."DocumentId", d."Name", s."Page", left(s."Heading", 200) AS "Heading", s."FromLine", s."ToLine", p."Text",
                 p.words_place IS NOT NULL AS "ByWords", p.meaning_place IS NOT NULL AS "ByMeaning",
-                d."UploadedAtUtc", d."UploadedBy"
+                d."UploadedAtUtc", d."UploadedBy", p."SectionNumber"
             FROM placed p JOIN documents."Documents" d ON d."Id" = p."DocumentId"
             JOIN documents."Sections" s ON s."DocumentId" = p."DocumentId" AND s."Number" = p."SectionNumber"
             WHERE p.place_in_document <= 3
@@ -88,5 +89,5 @@ internal sealed class DocumentSearch(DocumentsDbContext database, ITextEmbedder?
             """).ToListAsync(cancellationToken);
 
     private sealed record Row(Guid DocumentId, string Name, int? Page, string? Heading, int? FromLine, int? ToLine, string Text, bool ByWords, bool ByMeaning,
-        DateTimeOffset UploadedAtUtc, Guid? UploadedBy);
+        DateTimeOffset UploadedAtUtc, Guid? UploadedBy, int SectionNumber);
 }

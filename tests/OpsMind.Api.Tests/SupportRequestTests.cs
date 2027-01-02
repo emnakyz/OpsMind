@@ -92,6 +92,7 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
     [InlineData("""{"title":"a\nb","description":"b"}""")]
     [InlineData("""{"title":"a","description":"b\u0000"}""")]
     [InlineData("""{"title":"a","description":"b\ud800"}""")]
+    [InlineData("""{"title":"\uFFFE","description":"b"}""")]
     public async Task Unusable_request_is_refused(string body)
     {
         await using var api = await postgres.StartApiAsync();
@@ -243,9 +244,91 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
         var plan = await SendAsync(api, HttpMethod.Post, $"{path}/plan", cookie, new { });
 
         Assert.Equal(
-            ["One", "Two", "Three", "Four", "Five", "Other"],
+            ["Three", "Four", "Two", "Five", "One", "Other"],
             plan.GetProperty("sources").EnumerateArray().Select(source => source.GetProperty("place").GetProperty("heading").GetString()));
         Assert.Contains("then do this", Assert.Single(model.Prompts));
+    }
+
+    [Fact]
+    public async Task Long_or_equally_named_sections_do_not_push_out_what_was_found()
+    {
+        await using var model = await FakeModel.StartAsync("""{"relevant":[],"answerable":false,"steps":[]}""");
+        await using var api = await postgres.StartApiAsync(model.Settings);
+        var cookie = await SignInToNewTenantAsync(api);
+        var filler = string.Concat(Enumerable.Repeat("some words that say nothing at all\n", 120));
+        var text = $"# Disk\n{filler}# Steps\nwrong steps\n# A\n{filler}# B\n{filler}# C\n{filler}# Steps\n{filler}turbine turbine turbine\n# D\nafter it";
+        await api.AddDocumentAsync(cookie, "runbook.md", System.Text.Encoding.UTF8.GetBytes(text));
+        await postgres.ProcessDocumentsAsync();
+        var path = $"{Requests}/{(await CreateAsync(api, cookie, "turbine", "turbine")).GetProperty("id").GetGuid()}";
+
+        await SendAsync(api, HttpMethod.Post, $"{path}/plan", cookie, new { });
+
+        var prompt = Assert.Single(model.Prompts);
+        Assert.Contains("turbine turbine turbine", prompt[..prompt.IndexOf("End of source 1", StringComparison.Ordinal)]);
+        Assert.Contains("after it", prompt);
+        Assert.DoesNotContain("wrong steps", prompt);
+    }
+
+    [Fact]
+    public async Task Plan_waits_when_short_questions_take_every_place()
+    {
+        await using var model = await FakeModel.StartAsync();
+        await using var api = await postgres.StartApiAsync(model.Settings);
+        var cookie = await SignInToNewTenantAsync(api);
+        var path = await CreateWithDocumentAsync(api, cookie);
+        using var release = new SemaphoreSlim(0);
+        using var asked = new SemaphoreSlim(0);
+        model.Behavior = async context =>
+        {
+            asked.Release();
+            await release.WaitAsync(context.RequestAborted);
+            await FakeModel.WriteAnswerAsync(context, Proposal);
+        };
+
+        // Two places per tenant: one proposal is with the model, the other waits behind it.
+        var proposals = new[] { StatusAsync(api, HttpMethod.Post, $"{path}/proposal", cookie, new { }), StatusAsync(api, HttpMethod.Post, $"{path}/proposal", cookie, new { }) };
+        await asked.WaitAsync(Cancellation);
+        HttpStatusCode plan;
+        do
+        {
+            // The second proposal may still be on its way to its place. Then the plan gets in, waits for the model and is given up here.
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+            patience.CancelAfter(TimeSpan.FromSeconds(2));
+            plan = await PlanAsync(patience.Token);
+        }
+        while (plan != HttpStatusCode.TooManyRequests);
+        release.Release(4);
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], await Task.WhenAll(proposals));
+
+        async Task<HttpStatusCode> PlanAsync(CancellationToken cancellation)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{path}/plan") { Content = JsonContent.Create(new { }) };
+            request.Headers.Add("Cookie", cookie);
+            try
+            {
+                using var response = await api.Client.SendAsync(request, cancellation);
+                return response.StatusCode;
+            }
+            catch (OperationCanceledException) when (!Cancellation.IsCancellationRequested)
+            {
+                return HttpStatusCode.RequestTimeout;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Overlong_text_is_refused_at_once()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var cookie = await SignInToNewTenantAsync(api);
+        // Marks of two classes in turns, which take minutes to put in order.
+        var marks = string.Concat(Enumerable.Repeat("\u0301\u0323", 50_000));
+
+        var start = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(api, HttpMethod.Post, Requests, cookie, new { title = $"a{marks}", description = "b" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(api, HttpMethod.Post, Requests, cookie, new { title = "a", description = $"b{marks}" }));
+        Assert.InRange(start.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
     }
 
     [Fact]

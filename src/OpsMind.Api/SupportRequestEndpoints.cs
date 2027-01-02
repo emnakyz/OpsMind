@@ -34,7 +34,7 @@ internal static class SupportRequestEndpoints
     // As long as a typed search can be.
     private const int MaxQueryCharacters = 300;
     private const int MaxNeighborDistance = 2;
-    private const int MaxNeighbors = 6;
+    private const int MaxNeighborCharacters = 1_200;
 
     /// <param name="app">The host.</param>
     /// <param name="tenantOf">The tenant of the session. Never read the tenant from the request.</param>
@@ -61,8 +61,8 @@ internal static class SupportRequestEndpoints
             NewSupportRequest request, HttpContext context, ISupportRequests store, IAccounts accounts, CancellationToken cancellationToken) =>
         {
             var tenant = tenantOf(context);
-            if (Clean(request.Title) is not { Length: > 0 and <= SupportRequest.MaxTitleLength } title
-                || Clean(request.Description) is not { Length: > 0 and <= SupportRequest.MaxDescriptionLength } description
+            if (Clean(request.Title, SupportRequest.MaxTitleLength) is not { Length: > 0 and <= SupportRequest.MaxTitleLength } title
+                || Clean(request.Description, SupportRequest.MaxDescriptionLength) is not { Length: > 0 and <= SupportRequest.MaxDescriptionLength } description
                 || title.Any(char.IsControl) || description.Any(character => char.IsControl(character) && character is not ('\n' or '\r' or '\t')))
             {
                 return Problem(texts, context, ApiTexts.RequestInvalid, StatusCodes.Status400BadRequest);
@@ -125,14 +125,15 @@ internal static class SupportRequestEndpoints
             return await AskAsync<SupportRequest>(app, texts, context, async () =>
             {
                 var proposal = await triager.ProposeAsync(request.Title, request.Description, cancellationToken);
-                // Without a usable answer everything is "not stated", and a person fills it in. An earlier proposal is better than that.
-                if (!(proposal is null && request.Proposal is not null) && !await store.ProposeAsync(tenant, id, SuggestionOf(proposal), cancellationToken))
+                // Without a usable answer everything is "not stated", and a person fills it in.
+                var kept = await store.ProposeAsync(tenant, id, SuggestionOf(proposal), cancellationToken);
+                return await FindAsync(id, tenant, store, accounts, cancellationToken) switch
                 {
+                    null => TypedResults.NotFound(),
                     // Somebody was faster than the model.
-                    return Problem(texts, context, ApiTexts.RequestDecided, StatusCodes.Status409Conflict);
-                }
-
-                return await FindAsync(id, tenant, store, accounts, cancellationToken) is { } proposed ? TypedResults.Ok(proposed) : TypedResults.NotFound();
+                    { Decision: not null } when !kept => Problem(texts, context, ApiTexts.RequestDecided, StatusCodes.Status409Conflict),
+                    { } current => TypedResults.Ok(current),
+                };
             });
         }).RequireRateLimiting(AnswerEndpoint.RateLimit);
 
@@ -154,7 +155,7 @@ internal static class SupportRequestEndpoints
                 return TypedResults.NotFound();
             }
 
-            var query = string.Concat($"{request.Title} {request.Description}".EnumerateRunes().Take(MaxQueryCharacters));
+            var query = Start($"{request.Title} {request.Description}", MaxQueryCharacters);
             var searched = await SearchEndpoint.SearchAsync(app, searchSlots, search, accounts, tenant, query, texts[language], cancellationToken);
             if (searched.Result is not Ok<SearchResult> { Value: { } found })
             {
@@ -178,8 +179,8 @@ internal static class SupportRequestEndpoints
     }
 
     /// <summary>
-    /// The sections of the best document around what was found in it, in the order of the document, and then the other hits. Search finds the section that describes
-    /// the problem, while the steps are often in the next one.
+    /// The best hit, the sections around it with the next ones first, and then the other hits. Search finds the section that describes the problem, while the steps
+    /// are often in the next one. The best comes first, because the last sources are left out when there is no room.
     /// </summary>
     private static async Task<IReadOnlyList<SearchHit>> WithNeighborsAsync(
         TenantId tenant, IReadOnlyList<SearchHit> found, IDocuments documents, CancellationToken cancellationToken)
@@ -190,20 +191,20 @@ internal static class SupportRequestEndpoints
         }
 
         var hits = found.Take(AnswerEndpoint.MaxSources).ToList();
-        var places = hits.Where(hit => hit.DocumentId == best.DocumentId).Select(hit => hit.Place).ToHashSet();
         // Null when the document was deleted after the search.
         var sections = await documents.GetSectionsAsync(tenant, best.DocumentId, cancellationToken) ?? [];
-        var near = sections.Where(section => places.Contains(section.Place)).Select(section => section.Number).ToList();
         var around = sections
-            .Where(section => near.Exists(number => Math.Abs(number - section.Number) <= MaxNeighborDistance))
-            .Take(MaxNeighbors)
-            .Select(section => best with { Place = section.Place, Text = section.Text })
+            .Where(section => section.Number != best.SectionNumber && Math.Abs(section.Number - best.SectionNumber) <= MaxNeighborDistance)
+            .OrderBy(section => Math.Abs(section.Number - best.SectionNumber)).ThenByDescending(section => section.Number)
+            // What was found in a section says more than its beginning.
+            .SelectMany(section => hits.Where(hit => hit.DocumentId == best.DocumentId && hit.SectionNumber == section.Number)
+                .DefaultIfEmpty(best with { SectionNumber = section.Number, Place = section.Place, Text = Start(section.Text, MaxNeighborCharacters) }))
             .ToList();
 
-        // Parts of a section have its place too, so only what is not there yet follows.
-        var shown = around.Select(hit => hit.Place).ToHashSet();
-        return [.. around, .. hits.Where(hit => hit.DocumentId != best.DocumentId || !shown.Contains(hit.Place))];
+        return [best, .. around, .. hits.Except([best, .. around])];
     }
+
+    private static string Start(string text, int characters) => string.Concat(text.EnumerateRunes().Take(characters));
 
     private static async Task<Results<Ok<T>, NotFound, ProblemHttpResult>> AskAsync<T>(
         WebApplication app, IReadOnlyDictionary<Language, Texts> texts, HttpContext context, Func<Task<Results<Ok<T>, NotFound, ProblemHttpResult>>> ask)
@@ -231,9 +232,10 @@ internal static class SupportRequestEndpoints
         proposal?.Work is { } work ? Enum.Parse<AbilityToWork>(work.Value.ToString()) : null, proposal?.Work?.Quote);
 
     // What a reader cannot see must not be in a request either, because the model is given the text without it. Composed, as the model writes its quotes.
-    private static string? Clean(string? text) => text is null
+    // U+FFFE is no character, and Normalize refuses it. It also takes quadratic time for many marks in a row, so far too long texts never reach it.
+    private static string? Clean(string? text, int maxLength) => text is null || text.Length > 2 * maxLength
         ? null
-        : string.Concat(text.Normalize().EnumerateRunes().Where(rune => Rune.GetUnicodeCategory(rune) != UnicodeCategory.Format)).Trim();
+        : string.Concat(text.EnumerateRunes().Where(rune => rune.Value != 0xFFFE && Rune.GetUnicodeCategory(rune) != UnicodeCategory.Format)).Normalize().Trim();
 
     private static async Task<SupportRequest?> FindAsync(
         Guid id, TenantId tenant, ISupportRequests store, IAccounts accounts, CancellationToken cancellationToken) =>

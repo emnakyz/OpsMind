@@ -51,27 +51,32 @@ internal sealed class Triager(ModelQueue queue) : ITriager
         }
         """);
 
-    public Task<TriageProposal?> ProposeAsync(string title, string description, CancellationToken cancellationToken)
+    public async Task<TriageProposal?> ProposeAsync(string title, string description, CancellationToken cancellationToken)
     {
         // The quotes are looked up in the same text that the model gets.
         (title, description) = (AnswerCheck.OneLine(title), SourceText.Cut(AnswerCheck.Visible(description), MaxRequestTokens));
-        var attempts = 0;
-        return queue.AskAsync(
+        TriageProposal? incomplete = null;
+        return await queue.AskAsync(
             _options,
             Instructions,
             SourceText.Marked($"{title}\n{description}"),
-            answer => Read(answer, title, description, final: ++attempts == ModelQueue.Attempts),
+            answer =>
+            {
+                var (proposal, lost) = Read(answer, title, description);
+                // Kept in case the second attempt is worse.
+                incomplete ??= proposal;
+                return lost ? null : proposal;
+            },
             Objection,
-            cancellationToken);
+            cancellationToken) ?? incomplete;
     }
 
-    /// <param name="final">Accepts an answer with quotes that are not in the request and leaves those choices out.</param>
-    /// <returns>Null when the answer does not have the requested form.</returns>
-    internal static TriageProposal? Read(string answer, string title, string description, bool final = true)
+    /// <returns>No proposal when the answer does not have the requested form, and whether a quote was not in the request. That choice is left out.</returns>
+    internal static (TriageProposal? Proposal, bool Lost) Read(string answer, string title, string description)
     {
         if (AnswerCheck.Parse<ModelTriage>(answer) is not { } parsed)
         {
-            return null;
+            return (null, false);
         }
 
         var lost = false;
@@ -79,7 +84,7 @@ internal sealed class Triager(ModelQueue queue) : ITriager
             Find<TriageCategory>(parsed.Category, parsed.CategoryQuote),
             Find<TriageAffected>(parsed.Affected, parsed.AffectedQuote),
             Find<TriageWork>(parsed.Work, parsed.WorkQuote));
-        return lost && !final ? null : proposal;
+        return (proposal, lost);
 
         // "NotStated" is no member, so it ends here too.
         Finding<T>? Find<T>(string value, string quote)
