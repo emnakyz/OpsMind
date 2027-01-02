@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
+OpsMind gets accounts and documents: upload runbooks and logs, search in them in Turkish and English, and ask questions
+whose answers name their sources. Language models are optional and run on your own computer. The demo without a database
+works as before.
+
+This is still early software. It has no roles, so every account of a tenant can read and delete all its documents, and it
+does not scan uploads for malware. Answers come from a small language model and can be wrong; compare them with their
+sources. See [SECURITY.md](SECURITY.md) before you expose it to a network.
+
 ### Added
 
 - Screens to upload documents, search in them and ask questions, in Turkish and English. Every source shows who uploaded

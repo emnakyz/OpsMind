@@ -116,7 +116,7 @@ En hızlı yol [tarayıcıdaki demo](https://emnakyz.github.io/OpsMind/demo/). G
 aşağıdaki komuttan sonra <http://127.0.0.1:8080> adresini açın:
 
 ```shell
-docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/emnakyz/opsmind:0.1.0
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/emnakyz/opsmind:0.2.0
 ```
 
 Kaynaktan çalıştırmak için:

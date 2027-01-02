@@ -115,7 +115,7 @@ The quickest way is the [demo in your browser](https://emnakyz.github.io/OpsMind
 Docker, open <http://127.0.0.1:8080> after:
 
 ```shell
-docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/emnakyz/opsmind:0.1.0
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/emnakyz/opsmind:0.2.0
 ```
 
 To run it from source:
