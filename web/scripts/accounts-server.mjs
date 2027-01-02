@@ -1,6 +1,6 @@
 // Starts the real API with accounts for the end-to-end tests: migrates an own database, creates the tenants with one user each, serves,
 // processes documents, and plays the language model.
-// Locally it uses the PostgreSQL of deploy/compose.yml. Elsewhere set ConnectionStrings__OpsMind to a database that may be changed.
+// Locally it uses the PostgreSQL of deploy/compose.yml. Elsewhere set ConnectionStrings__OpsMind to a database named opsmind_e2e.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -11,10 +11,20 @@ import { startFakeModel } from './fake-model.mjs';
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const project = join(root, 'src', 'OpsMind.Api');
 const artifacts = join(root, '.cache', 'artifacts', 'accounts');
+const DATABASE = 'opsmind_e2e';
 
 function localDatabase() {
   const password = readFileSync(join(root, 'deploy', '.env'), 'utf8').match(/^OPSMIND_DB_PASSWORD=(.+)$/m)?.[1].trim();
-  return `Host=127.0.0.1;Database=opsmind_e2e;Username=opsmind;Password=${password}`;
+  return `Host=127.0.0.1;Database=${DATABASE};Username=opsmind;Password=${password}`;
+}
+
+// The README tells people to set the same variable to their real database, and the passwords of these accounts are public.
+// Every mention counts, because the last one wins and a password can contain what looks like another.
+const connectionString = process.env.ConnectionStrings__OpsMind ?? localDatabase();
+const databases = [...connectionString.matchAll(/(?:^|;)\s*(?:database|db)\s*=\s*([^;]*)/gi)].map(([, name]) => name.trim());
+if (databases.length === 0 || databases.some((name) => name !== DATABASE)) {
+  console.error(`Refused: the tests create accounts with published passwords, so ConnectionStrings__OpsMind must name the database ${DATABASE}. Nothing was changed.`);
+  process.exit(1);
 }
 
 execFileSync('dotnet', ['build', project, '--artifacts-path', artifacts, '-v', 'quiet'], { stdio: 'inherit' });
@@ -22,7 +32,7 @@ const dll = join(artifacts, 'bin', 'OpsMind.Api', 'debug', 'OpsMind.Api.dll');
 const options = {
   // The project folder is the content root, because it holds the built client in wwwroot.
   cwd: project,
-  env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ConnectionStrings__OpsMind: process.env.ConnectionStrings__OpsMind ?? localDatabase() },
+  env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ConnectionStrings__OpsMind: connectionString },
 };
 const withModel = {
   ...options,

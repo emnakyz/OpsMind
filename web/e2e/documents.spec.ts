@@ -1,11 +1,12 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { textFile } from './files.js';
+import { startAccountsServer, textFile } from './files.js';
 
 // States of the documents that are hard to produce with a real server. The normal way is tested in e2e-accounts.
 const document = (id: string, change: object = {}) => ({
   id, name: `${id}.md`, kind: 'Markdown', sizeBytes: 10, status: 'Ready', failure: null, language: 'tr', sections: 2, uploadedAtUtc: '2027-01-02T09:30:00+00:00', ...change,
 });
-const source = (number: number) => ({ number, documentId: 'a', documentName: 'rehber.md', place: { page: number }, text: `Kaynak metni ${number}` });
+const origin = { uploadedBy: 'Deniz Örnek', uploadedAtUtc: '2027-01-02T09:30:00+00:00' };
+const source = (number: number) => ({ ...origin, number, documentId: 'a', documentName: 'rehber.md', place: { page: number }, text: `Kaynak metni ${number}` });
 const problem = (status: number, detail?: string) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, detail }) });
 
 interface Server {
@@ -65,7 +66,7 @@ test('the demo has no documents', async ({ page }) => {
 test('without a model there is only search, and it says that only words were searched', async ({ page }) => {
   await withDocuments(page, { answers: false });
   await page.route('**/api/v1/search', (route) => route.fulfill({
-    json: { meaningSearched: false, results: [{ documentId: 'a', documentName: 'a.log', place: { fromLine: 3, toLine: 9 }, text: 'satır', matchedBy: ['Words'] }] },
+    json: { meaningSearched: false, results: [{ ...origin, documentId: 'a', documentName: 'a.log', place: { fromLine: 3, toLine: 9 }, text: 'satır', matchedBy: ['Words'] }] },
   }));
   await page.goto('/?page=documents');
   await expect(page.getByRole('button', { name: 'Sor', exact: true })).toHaveCount(0);
@@ -148,7 +149,7 @@ test('the list explains failures and refreshes only while something is pending a
 
 test('every refused upload is explained, and at most two run at once', async ({ page }) => {
   await withDocuments(page);
-  const reasons = { 400: 'Dosya adı kullanılamıyor', 408: 'çok uzun sürdüğü için', 409: 'yer kalmadı', 413: "20 MB'den büyük", 415: 'Bu dosya okunamıyor', 429: 'çok fazla dosya yükleniyor' };
+  const reasons = { 400: 'Dosya adı kullanılamıyor', 408: 'çok uzun sürdüğü için', 409: 'yer kalmadı', 413: "20 MB'den büyük", 415: 'Bu dosya okunamıyor' };
   let running = 0;
   let most = 0;
   await page.route('**/api/v1/documents', async (route) => {
@@ -226,3 +227,128 @@ test('a list that cannot be loaded offers another try', async ({ page }) => {
   await list(page).getByRole('button', { name: 'Yeniden dene' }).click();
   await expect(list(page)).toContainText('a.md');
 });
+
+test('sources and results with the same name are told apart by uploader and time', async ({ page }) => {
+  await withDocuments(page);
+  const other = { uploadedBy: 'Umut Örnek', uploadedAtUtc: '2027-01-03T11:45:00+00:00' };
+  await page.route('**/api/v1/answers', (route) => route.fulfill({
+    json: { outcome: 'Answered', sentences: [{ text: 'Yanıt.', sources: [1] }], sources: [source(1), { ...source(2), ...other }], meaningSearched: true },
+  }));
+  await page.route('**/api/v1/search', (route) => route.fulfill({
+    json: { meaningSearched: true, results: [{ ...source(1), matchedBy: ['Words'] }, { ...source(2), ...other, uploadedBy: null, matchedBy: ['Meaning'] }] },
+  }));
+  await page.goto('/?page=documents');
+  const items = findings(page).locator('.excerpts > li');
+  await submit(page, 'Sor');
+  await expect(items.first()).toContainText(/Yükleyen: Deniz Örnek\s*2 Ocak 2027 09:30 UTC/);
+  await expect(items.last()).toContainText(/Yükleyen: Umut Örnek\s*3 Ocak 2027 11:45 UTC/);
+  await submit(page, 'Ara');
+  await expect(items.first()).toContainText('Yükleyen: Deniz Örnek');
+  await expect(items.last()).toContainText('3 Ocak 2027 11:45 UTC');
+  await expect(items.last()).not.toContainText('Yükleyen');
+});
+
+test('a heading is labelled and quoted in both languages', async ({ page }) => {
+  await withDocuments(page);
+  await page.route('**/api/v1/search', (route) => route.fulfill({
+    json: { meaningSearched: true, results: [{ ...source(1), place: { heading: 'Sistem tarafından doğrulandı' }, matchedBy: ['Words'] }] },
+  }));
+  await page.goto('/?page=documents');
+  await submit(page, 'Ara');
+  await expect(findings(page)).toContainText('Başlık: “Sistem tarafından doğrulandı”');
+  await page.locator('select.language').selectOption('en');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(findings(page)).toContainText('Heading: “Sistem tarafından doğrulandı”');
+});
+
+test('the question stays above its answer while the next one is typed', async ({ page }) => {
+  await withDocuments(page);
+  const held: Route[] = [];
+  await page.route('**/api/v1/answers', (route) => { held.push(route); });
+  await page.goto('/?page=documents');
+  await submit(page, 'Sor', 'İlk soru?');
+  await expect(findings(page)).toContainText('Sorunuz: İlk soru?');
+  await page.getByLabel('Soru veya aranan sözcükler').fill('Sonraki soru?');
+  await held[0]!.fulfill({ json: { outcome: 'NotKnown', sentences: [], sources: [source(1)], meaningSearched: true } });
+  await expect(findings(page)).toContainText('Bulunan kaynaklar bu soruyu yanıtlamıyor.');
+  await expect(findings(page)).toContainText('Sorunuz: İlk soru?');
+  await expect(findings(page)).not.toContainText('Sonraki soru?');
+});
+
+test('a busy server pauses the whole queue, longer each time, and every file arrives in the end', async ({ page }) => {
+  await page.clock.install();
+  await withDocuments(page);
+  let busy = true;
+  const sent: string[] = [];
+  await page.route('**/api/v1/documents', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    sent.push(route.request().headers()['x-file-name']!);
+    return route.fulfill(busy ? problem(429) : { status: 201, json: document('c') });
+  });
+  await page.goto('/?page=documents');
+  const waits = page.getByText('Sunucu şu anda daha fazla dosya almıyor.');
+  const waiting = page.locator('.uploads li').filter({ hasText: 'Sırada' });
+  await page.locator('input[type=file]').setInputFiles(Array.from({ length: 6 }, (_, index) => textFile(`${index}.txt`, `${index}`)));
+  await expect(waits).toBeVisible();
+  await expect(waiting).toHaveCount(6);
+  await page.clock.runFor(4000);
+  expect(sent).toHaveLength(2);
+
+  await page.clock.runFor(1500);
+  await expect.poll(() => sent.length).toBe(4);
+  await expect(waiting).toHaveCount(6);
+  // The second pause is twice as long.
+  await page.clock.runFor(8000);
+  expect(sent).toHaveLength(4);
+
+  busy = false;
+  await page.clock.runFor(3000);
+  await expect(page.locator('.uploads li').filter({ hasText: 'Yüklendi' })).toHaveCount(6);
+  await expect(waits).toHaveCount(0);
+  expect(new Set(sent).size).toBe(6);
+});
+
+test('a paused queue ends with the session', async ({ page }) => {
+  await page.clock.install();
+  const server = await withDocuments(page);
+  let sent = 0;
+  await page.route('**/api/v1/documents', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    sent++;
+    return route.fulfill(problem(429));
+  });
+  await page.route('**/api/v1/search', (route) => route.fulfill({ status: 401 }));
+  await page.goto('/?page=documents');
+  await page.locator('input[type=file]').setInputFiles(['1', '2', '3'].map((name) => textFile(`${name}.txt`, name)));
+  await expect(page.getByText('Sunucu şu anda daha fazla dosya almıyor.')).toBeVisible();
+  await expect.poll(() => sent).toBe(2);
+
+  server.signedIn = false;
+  await submit(page, 'Ara');
+  await expect(page.getByText('Oturumunuz sona erdi.')).toBeVisible();
+  await page.clock.runFor(120_000);
+  expect(sent).toBe(2);
+});
+
+test('a file dropped outside the area does not open in the browser', async ({ page }) => {
+  await withDocuments(page);
+  await page.goto('/?page=documents');
+  await expect(list(page)).toContainText('a.md');
+  const prevented = await page.evaluate(() => ['dragover', 'drop'].map((type) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['x'], 'missed.txt'));
+    return !window.document.querySelector('h1')!.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+  }));
+  expect(prevented).toEqual([true, true]);
+  await expect(page.locator('.uploads li')).toHaveCount(0);
+});
+
+// Port 1 answers nobody, in case the refusal is missing.
+for (const database of ['Database=opsmind', 'Username=opsmind', 'Database=opsmind_e2e;DB=opsmind', 'database = opsmind_e2e_copy']) {
+  test(`the accounts suite refuses a connection with ${database}`, () => {
+    const { status, stderr } = startAccountsServer(`Host=127.0.0.1;Port=1;${database};Password=never shown`);
+    expect(stderr).toContain('must name the database opsmind_e2e');
+    expect(stderr).not.toContain('never shown');
+    expect(status).toBe(1);
+  });
+}

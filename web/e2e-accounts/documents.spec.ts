@@ -59,6 +59,7 @@ test('documents are uploaded, read, found, asked and deleted', async ({ page }) 
   await submit(page, 'Ara', 'handshake');
   await expect(findings(page).locator('.excerpts > li').first()).toContainText('The job was disabled');
   await expect(findings(page)).toContainText('Sözcükler eşleşti');
+  await expect(findings(page).locator('.excerpts > li').first()).toContainText(`Yükleyen: ${ownUser().displayName}`);
 
   // Turkish words about an English document.
   await untilFoundByMeaning(page, 'Sertifika ne zaman yenilenir?');
@@ -70,6 +71,8 @@ test('documents are uploaded, read, found, asked and deleted', async ({ page }) 
   await expect(used).toHaveCount(1);
   await expect(used).toBeFocused();
   await expect(used).toContainText('30 days before they expire');
+  await expect(used).toContainText(`Yükleyen: ${ownUser().displayName}`);
+  await expect(used).toContainText('UTC');
   expect(await findings(page).locator('.excerpts').last().locator('li').count()).toBeGreaterThan(0);
 
   await submit(page, 'Sor', 'Sertifika sorumlusunun telefonu nedir?');

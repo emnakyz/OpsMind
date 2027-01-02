@@ -1,12 +1,27 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ACCEPTED_FILES } from './api';
 import { useLanguage } from './i18n';
 import type { Uploads } from './useUploads';
 
-export function UploadPanel({ uploads: { items, add } }: { uploads: Uploads }) {
+export function UploadPanel({ uploads: { items, paused, add } }: { uploads: Uploads }) {
   const { t } = useLanguage();
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+
+  // A file that misses the area would otherwise replace this page.
+  useEffect(() => {
+    const refuse = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'none';
+    };
+    addEventListener('dragover', refuse);
+    addEventListener('drop', refuse);
+    return () => {
+      removeEventListener('dragover', refuse);
+      removeEventListener('drop', refuse);
+    };
+  }, []);
 
   return (
     <section aria-labelledby="upload-title">
@@ -26,6 +41,7 @@ export function UploadPanel({ uploads: { items, add } }: { uploads: Uploads }) {
         }} />
         <p id="upload-limits" className="because">{t.uploadLimits}</p>
       </div>
+      <div role="status">{paused && <p className="because">{t.failure.uploadsBusy}</p>}</div>
       <ul className="uploads" aria-live="polite">
         {items.map(({ id, name, state, failure }) => (
           <li key={id} aria-atomic="true">

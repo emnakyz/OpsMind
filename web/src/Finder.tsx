@@ -16,20 +16,22 @@ type Found = { answer: Answer } | { search: SearchResult };
 export function Finder({ canAnswer, query, onQuery }: Props) {
   const { t, language } = useLanguage();
   const { current, slow, start } = useQuestion<Found>();
-  const [answering, setAnswering] = useState(false);
+  // What the shown result belongs to. The input may already hold the next question.
+  const [asked, setAsked] = useState<{ answering: boolean; text: string } | null>(null);
+  const answering = asked?.answering ?? false;
   const text = query.trim();
   const modelAtWork = current.state === 'asking' && answering;
 
   function ask() {
     if (!text || modelAtWork) return;
-    setAnswering(true);
+    setAsked({ answering: true, text });
     void start(async (signal) => ({ answer: await askDocuments(text, language, signal) }));
   }
 
   // Also while the model works: nobody has to wait minutes for it to search.
   function search() {
     if (!text) return;
-    setAnswering(false);
+    setAsked({ answering: false, text });
     void start(async (signal) => ({ search: await searchDocuments(text, language, signal) }));
   }
 
@@ -53,8 +55,8 @@ export function Finder({ canAnswer, query, onQuery }: Props) {
       </section>
       <div className="wrap documents">
         <section className="findings" aria-label={answering ? t.answer : t.searchResults}>
-          {answer && <h2>{t.answer}</h2>}
-          {result && <h2>{t.searchResults}</h2>}
+          {asked && <h2>{answering ? t.answer : t.searchResults}</h2>}
+          {asked && <p className="asked">{answering ? t.yourQuestion : t.searchedFor}: <bdi>{asked.text}</bdi></p>}
           <div role="status">
             {current.state === 'asking' && <p>{!answering ? t.searching : slow ? t.modelStarting : t.modelReading}</p>}
             {current.state === 'failed' && <p className="failure">{current.detail ?? t.failure[current.failure]}</p>}
@@ -65,8 +67,8 @@ export function Finder({ canAnswer, query, onQuery }: Props) {
           {answer && <Sources answer={answer} />}
           {result && (
             <ol className="excerpts">
-              {result.results.map(({ documentName, place, text, matchedBy }, index) => (
-                <Excerpt key={index} name={documentName} place={place} text={text} note={matchedBy.map((match) => t.matched[match]).join(', ')} />
+              {result.results.map(({ documentName, place, text, matchedBy, ...origin }, index) => (
+                <Excerpt key={index} name={documentName} origin={origin} place={place} text={text} note={matchedBy.map((match) => t.matched[match]).join(', ')} />
               ))}
             </ol>
           )}
@@ -114,7 +116,9 @@ function Sources({ answer: { outcome, sentences, sources } }: { answer: Answer }
   const unused = sources.filter(({ number }) => !cited.has(number));
   const list = (some: Answer['sources']) => (
     <ul className="excerpts">
-      {some.map(({ number, documentName, place, text }) => <Excerpt key={number} id={sourceId(number)} number={number} name={documentName} place={place} text={text} />)}
+      {some.map(({ number, documentName, place, text, ...origin }) => (
+        <Excerpt key={number} id={sourceId(number)} number={number} name={documentName} origin={origin} place={place} text={text} />
+      ))}
     </ul>
   );
   return (

@@ -69,7 +69,7 @@ export interface Explanation {
 }
 
 // Mirrors the public contracts of OpsMind.Modules.Documents. Names, headings and texts come from files that anybody in the tenant can upload.
-export interface DocumentInfo {
+export interface DocumentInfo extends Origin {
   id: string;
   name: string;
   kind: 'Pdf' | 'Docx' | 'Markdown' | 'Text';
@@ -77,8 +77,12 @@ export interface DocumentInfo {
   failure: 'Unreadable' | 'NoText' | 'TooLong' | 'TimedOut' | 'Crashed' | 'QuotaExceeded' | null;
   language: string | null;
   sections: number;
+}
+
+/** Two documents can have the same name, so wherever one is quoted the user also sees where it came from. */
+export interface Origin {
   uploadedAtUtc: string;
-  uploadedBy?: string | null;
+  uploadedBy: string | null;
 }
 
 export interface Place {
@@ -98,14 +102,14 @@ export interface DocumentSection {
 export interface SearchResult {
   /** False when only words were searched. */
   meaningSearched: boolean;
-  results: { documentId: string; documentName: string; place: Place; text: string; matchedBy: ('Words' | 'Meaning')[] }[];
+  results: (Origin & { documentId: string; documentName: string; place: Place; text: string; matchedBy: ('Words' | 'Meaning')[] })[];
 }
 
 export interface Answer {
   outcome: Explanation['outcome'];
   sentences: { text: string; sources: number[] }[];
   /** Everything the model was given, also without an answer. */
-  sources: { number: number; documentId: string; documentName: string; place: Place; text: string }[];
+  sources: (Origin & { number: number; documentId: string; documentName: string; place: Place; text: string })[];
   meaningSearched: boolean;
 }
 

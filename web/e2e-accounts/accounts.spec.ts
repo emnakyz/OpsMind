@@ -7,6 +7,9 @@ async function signIn(page: Page, { email, password }: { email: string; password
   await page.getByRole('button', { name: 'Giriş yap' }).click();
 }
 
+// Nothing of the old account may stay longer, whatever the limit of the suite is.
+const PROMPTLY = { timeout: 5000 };
+
 const incidentIds = (page: Page) =>
   page.locator('.picker option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
 
@@ -37,11 +40,11 @@ test('the session survives a reload, is out of reach for scripts and ends for go
   expect(await page.evaluate(() => document.cookie)).toBe('');
 
   await page.getByRole('button', { name: 'Çıkış yap' }).click();
-  await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible(PROMPTLY);
 
   await context.addCookies([cookie!]);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible(PROMPTLY);
 });
 
 test('another tab never shows the new account under the old name', async ({ page, context }) => {
@@ -52,11 +55,11 @@ test('another tab never shows the new account under the old name', async ({ page
   const other = await context.newPage();
   await other.goto('/');
   await other.getByRole('button', { name: 'Çıkış yap' }).click();
-  await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Giriş yap' })).toBeVisible(PROMPTLY);
 
   await signIn(other, USERS.travel);
-  await expect(page.locator('.who')).toContainText(USERS.travel.tenantName);
-  await expect(page.locator('body')).not.toContainText(USERS.market.tenantName);
+  await expect(page.locator('.who')).toContainText(USERS.travel.tenantName, PROMPTLY);
+  await expect(page.locator('body')).not.toContainText(USERS.market.tenantName, PROMPTLY);
   expect(await incidentIds(page)).not.toContain(USERS.market.incident);
 });
 

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { deleteDocument, failureOf, loadSections, type DocumentInfo, type Failure } from './api';
 import { Excerpt } from './Excerpt';
 import { Finder } from './Finder';
-import { clock } from './format';
 import { useLanguage } from './i18n';
 import { Notice } from './Notice';
+import { Uploaded } from './Uploaded';
 import { UploadPanel } from './UploadPanel';
 import { useDocuments } from './useDocuments';
 import { useLoad } from './useLoad';
@@ -55,8 +55,8 @@ export function Documents({ canAnswer, uploads }: { canAnswer: boolean; uploads:
 }
 
 function DocumentItem({ document, onDelete }: { document: DocumentInfo; onDelete: () => void }) {
-  const { t, date } = useLanguage();
-  const { id, name, kind, status, failure, language, sections, uploadedAtUtc, uploadedBy } = document;
+  const { t } = useLanguage();
+  const { id, name, kind, status, failure, language, sections } = document;
   const [open, setOpen] = useState(false);
   return (
     <li className="document">
@@ -71,8 +71,7 @@ function DocumentItem({ document, onDelete }: { document: DocumentInfo; onDelete
             <span>{t.documentKind[kind]}</span>
             {language && <span>{new Intl.DisplayNames(t.locale, { type: 'language' }).of(language)}</span>}
             {status === 'Ready' && <span>{t.sectionCount(sections)}</span>}
-            <span>{date(uploadedAtUtc)} <time dateTime={uploadedAtUtc}>{clock(uploadedAtUtc)}</time> UTC</span>
-            {uploadedBy && <bdi>{t.uploadedBy(uploadedBy)}</bdi>}
+            <Uploaded {...document} />
           </p>
           {failure && <p>{t.documentFailure[failure]}</p>}
         </div>

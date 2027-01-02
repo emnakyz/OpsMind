@@ -43,7 +43,7 @@ export const tr = {
     documentTooLarge: "Dosya 20 MB'den büyük.",
     documentTooSlow: 'Yükleme çok uzun sürdüğü için durduruldu. Bağlantınızı kontrol edip yeniden deneyin.',
     documentQuota: 'Yeni belge için yer kalmadı. Artık gerekmeyen belgeleri silin.',
-    uploadsBusy: 'Şu anda çok fazla dosya yükleniyor. Biraz sonra yeniden deneyin.',
+    uploadsBusy: 'Sunucu şu anda daha fazla dosya almıyor. Sıradaki dosyalar bekliyor ve kendiliğinden yeniden denenecek.',
     unexpected: 'Sunucu beklenmeyen bir yanıt verdi. Yeniden deneyin.',
   },
 
@@ -123,10 +123,13 @@ export const tr = {
   unusedSourcesNote: 'Bunlara da bakın: bir belge, modeli başka bir kaynağı göstermeye yönlendirmiş olabilir.',
   givenSources: 'Modele verilen kaynaklar',
   searchResults: 'Arama sonuçları',
+  searchedFor: 'Aranan',
   found: (count: number) => (count === 0 ? 'Eşleşen bir yer bulunamadı.' : `${count} yer bulundu. En iyi eşleşme en üstte.`),
   matched: { Words: 'Sözcükler eşleşti', Meaning: 'Anlam eşleşti' },
   placePage: (page: number) => `Sayfa ${page}`,
   placeLines: (from: number, to: number) => (from === to ? `Satır ${from}` : `Satır ${from}-${to}`),
+  // The heading stands between the two parts.
+  placeHeading: ['Başlık: “', '”'] as [string, string],
   placeStart: 'Belgenin başı',
 
   upload: 'Belge yükle',
@@ -153,7 +156,7 @@ export const tr = {
     QuotaExceeded: 'Kurumunuzun belgelerindeki toplam metin sınırı aşıldı. Gerekmeyen belgeleri silip bunu yeniden yükleyin.',
   },
   sectionCount: (count: number) => `${count} bölüm`,
-  uploadedBy: (name: string) => `Yükleyen: ${name}`,
+  uploadedBy: 'Yükleyen: ',
   loadingSections: 'Bölümler yükleniyor',
   sectionsFailed: 'Bölümler yüklenemedi',
   moreSections: (count: number) => `Kalan ${count} bölümü göstermeye devam et`,
