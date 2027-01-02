@@ -1,0 +1,23 @@
+{"answerable":[
+["tr","Havuz ayarını artırmak neden kalıcı çözüm değil?","veritabani"],
+["tr","Boşta bekleyen oturumları tek tek sonlandırmak doğru mu?","veritabani"],
+["tr","Hesabım kaç dakika kilitli kalır?","vpn"],
+["tr","Cihaz saati yanlışsa VPN neden bağlanmaz?","vpn"],
+["tr","Sertifikalar bitmeden kaç gün önce yenilenir?","certificate"],
+["tr","Sertifika yenileme işi kapalıysa ne yapmalıyım?","certificate"],
+["tr","Ödeme sağlayıcısı yavaşladığında bekleyen ödemeler ne olur?","payment"],
+["en","How long is an account locked after failed attempts?","vpn"],
+["en","Why can't a connected VPN user open internal sites?","vpn"],
+["en","Which host renews the TLS certificates?","certificate"],
+["en","How early are partners told about a new certificate authority?","certificate"],
+["en","How should the payment queue be drained after an outage?","payment"],
+["en","What shows that the connection pool is exhausted?","veritabani"]],
+"unanswerable":[
+["tr","VPN lisansı yılda kaç lira tutuyor?"],
+["tr","Veritabanı sunucusunun yedeği hangi gün alınıyor?"],
+["tr","Sertifika yenileme işini kim yazdı?"],
+["tr","Ödeme sağlayıcısının telefon numarası nedir?"],
+["en","How many customers use the payment gateway?"],
+["en","Which VPN vendor do we use?"],
+["en","What is the password of the database administrator?"],
+["en","When was the last certificate incident?"]]}

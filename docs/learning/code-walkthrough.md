@@ -167,3 +167,14 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
   sınırıyla tam karşılaştırma yetiyor. Modüller birbirini tanımadığı için arayüzü her modül kendi tarafında tanımlar.
 - **Tuzaklar:** Türkçe metinde hem `I/ı` hem `İ/i` geçer ("SIZINTI", "INFO"), bu yüzden metin iki biçimde indekslenir. Başlık
   her parçada tekrarlandığı için uzunluğu sınırlıdır; sınırsızken tek bir dosya işleyiciyi bellekten düşürebiliyordu.
+
+### M6 — Belgelerden kaynaklı yanıt (ADR 0011)
+- **Önemli dosyalar:** `AiOrchestration` modülünde `Answerer.cs`, `AnswerCheck.cs`, `ModelQueue.cs`; host'ta `AnswerEndpoint.cs`.
+- **Kod akışı:** Soru önce aranır, en fazla 6 parça numaralı kaynak olarak modele verilir. Yanıt JSON olarak gelir ve
+  gösterilmeden önce denetlenir: her cümlenin kaynağı olmalı, her sayı o kaynakta geçmeli. Denetim geçmezse bir kez daha
+  sorulur, yine geçmezse yanıt atılır.
+- **Karar ve gerekçe:** Sonuç yoksa model hiç çağrılmaz; boş kaynakla sormak uydurmaya davettir. Olay açıklamaları ve belge
+  yanıtları aynı kuyruğu paylaşır, çünkü yerel model zaten tek soruyu yanıtlayabiliyor.
+- **Tuzaklar:** Belge satırlarının başında `| ` vardır; belge bu işaret olmadan satır yazamadığı için kendi kaynağını kapatıp
+  yenisini başlatamaz. Ama denetim, cümlenin gerçekten gösterilen kaynaktan geldiğini kanıtlamaz. Ollama'da iki modele izin
+  verilmezse her soruda arama modeli bellekten atılır ve arama sessizce yalnızca kelimelere düşer.

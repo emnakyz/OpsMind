@@ -59,6 +59,15 @@ internal sealed class FakeModel : IAsyncDisposable
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();
 
+    public static Task WriteAnswerAsync(HttpContext context, string content) => context.Response.WriteAsJsonAsync(new
+    {
+        id = "1",
+        @object = "chat.completion",
+        created = 0,
+        model = "fake",
+        choices = new[] { new { index = 0, finish_reason = "stop", message = new { role = "assistant", content } } },
+    });
+
     /// <summary>Answers with the given vectors, whatever the texts were.</summary>
     public static Task WriteVectorsAsync(HttpContext context, params float[][] vectors) => context.Response.WriteAsJsonAsync(new
     {
@@ -98,13 +107,6 @@ internal sealed class FakeModel : IAsyncDisposable
     {
         var body = await context.Request.ReadFromJsonAsync<JsonElement>();
         Prompts.Add(string.Join("\n", body.GetProperty("messages").EnumerateArray().Select(message => message.GetProperty("content").ToString())));
-        await context.Response.WriteAsJsonAsync(new
-        {
-            id = "1",
-            @object = "chat.completion",
-            created = 0,
-            model = "fake",
-            choices = new[] { new { index = 0, finish_reason = "stop", message = new { role = "assistant", content = _answers.Dequeue() } } },
-        });
+        await WriteAnswerAsync(context, _answers.Dequeue());
     }
 }

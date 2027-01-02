@@ -11,10 +11,10 @@ namespace OpsMind.Modules.AiOrchestration;
 public static class AiOrchestrationModule
 {
     /// <summary>
-    /// Adds <see cref="IExplainer"/> when <c>Ai:Model</c> is configured and <see cref="IEmbedder"/> when <c>Ai:EmbeddingModel</c> is, both at <c>Ai:Endpoint</c>.
+    /// Adds <see cref="IExplainer"/> and <see cref="IAnswerer"/> when <c>Ai:Model</c> is configured and <see cref="IEmbedder"/> when <c>Ai:EmbeddingModel</c> is, both at <c>Ai:Endpoint</c>.
     /// Without any of the three it adds nothing.
     /// </summary>
-    /// <returns>Which of the two were added.</returns>
+    /// <returns>Which of the two models were added. The one that explains also answers.</returns>
     /// <exception cref="InvalidOperationException">The configuration is incomplete, or it names another computer without <c>Ai:AllowRemote</c>.</exception>
     public static (bool Explainer, bool Embedder) AddAiOrchestrationModule(this IServiceCollection services, IConfiguration configuration)
     {
@@ -44,7 +44,7 @@ public static class AiOrchestrationModule
             new OpenAIClientOptions
             {
                 Endpoint = endpoint,
-                NetworkTimeout = Timeout.InfiniteTimeSpan, // The explainer and the embedder have the time limits.
+                NetworkTimeout = Timeout.InfiniteTimeSpan, // The queue and the embedder have the time limits.
                 RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
                 // A proxy from the environment would carry a request for this computer to another one.
                 Transport = new HttpClientPipelineTransport(new HttpClient(new BoundedHandler(new SocketsHttpHandler { UseProxy = !local, AllowAutoRedirect = false }))
@@ -56,7 +56,9 @@ public static class AiOrchestrationModule
         if (explainer)
         {
             services.AddSingleton<IChatClient>(client.GetChatClient(model).AsIChatClient());
+            services.AddSingleton<ModelQueue>();
             services.AddSingleton<IExplainer, Explainer>();
+            services.AddSingleton<IAnswerer, Answerer>();
         }
 
         if (embedder)

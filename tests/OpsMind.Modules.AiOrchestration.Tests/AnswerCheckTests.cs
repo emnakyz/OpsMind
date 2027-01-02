@@ -22,6 +22,8 @@ public sealed class AnswerCheckTests
     [InlineData("""{"answerable":true,"sentences":[{"text":"E03 shows it.","evidence":["E01"]}]}""")] // the same inside the text
     [InlineData("""{"answerable":true,"sentences":[{"text":"4812 customers were affected.","evidence":["E02"]}]}""")] // invented number
     [InlineData("""{"answerable":true,"sentences":[{"text":"Latency was 1,8 sn.","evidence":["E02"]}]}""")] // changed number
+    [InlineData("""{"answerable":true,"sentences":[{"text":"Latency was 1.9 sn.","evidence":["E02"]}]}""")] // evidence and answer have one language
+    [InlineData("""{"answerable":true,"sentences":[{"text":"271 300 sessions wait.","evidence":["E02"]}]}""")] // both numbers occur, but apart
     [InlineData("""{"answerable":true,"sentences":[{"text":"Latency was 9 sn.","evidence":["E02"]}]}""")] // part of a number
     [InlineData("""{"answerable":true,"sentences":[{"text":"The database is broken.","evidence":[]}]}""")] // no evidence at all
     [InlineData("""{"answerable":true,"sentences":[{"text":"Shown as \u202e271 sessions.","evidence":["E02"]}]}""")] // reversed on the screen

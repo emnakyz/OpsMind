@@ -19,11 +19,14 @@ if ($args[0] -eq 'serve' -and $system.Free -lt 25GB) {
 # Loopback only, and no cloud models: prompts never leave this computer.
 $env:OLLAMA_HOST = '127.0.0.1:11434'
 $env:OLLAMA_NO_CLOUD = '1'
-# One model, one request at a time, released after five idle minutes: the graphics memory is shared with the desktop.
-$env:OLLAMA_MAX_LOADED_MODELS = '1'
+# One request at a time, released after five idle minutes: the graphics memory is shared with the desktop.
+# Two models, because an answer from documents needs the small one for the search and the large one right after it.
+$env:OLLAMA_MAX_LOADED_MODELS = '2'
 $env:OLLAMA_NUM_PARALLEL = '1'
 $env:OLLAMA_KEEP_ALIVE = '5m'
 $env:OLLAMA_CONTEXT_LENGTH = '8192'
+# Five minutes are not enough when the disk is slow and the memory nearly full.
+$env:OLLAMA_LOAD_TIMEOUT = '10m'
 try {
     & (Join-Path $cache 'tools\ollama\ollama.exe') @args
 }

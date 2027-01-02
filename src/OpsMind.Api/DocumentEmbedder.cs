@@ -11,7 +11,7 @@ internal sealed class DocumentEmbedder(IEmbedder embedder, ILogger<DocumentEmbed
     public string Model => embedder.Model;
 
     /// <summary>Adds the configured models and connects them.</summary>
-    /// <returns>Whether there is a model that explains.</returns>
+    /// <returns>Whether there is a model that explains and answers.</returns>
     public static bool AddModels(IServiceCollection services, IConfiguration configuration)
     {
         var (hasExplainer, hasEmbedder) = services.AddAiOrchestrationModule(configuration);

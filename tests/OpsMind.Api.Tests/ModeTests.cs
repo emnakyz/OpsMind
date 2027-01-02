@@ -22,7 +22,7 @@ public sealed class ModeTests
         using var form = await api.Client.PostAsync(SessionRequests.Session, new FormUrlEncodedContent([]), Cancellation);
         using var signOut = await api.Client.DeleteAsync(SessionRequests.Session, Cancellation);
 
-        Assert.Equal("""{"mode":"Demo","user":null,"explanations":false}""", session);
+        Assert.Equal("""{"mode":"Demo","user":null,"explanations":false,"answers":false}""", session);
         Assert.Equal(HttpStatusCode.NotFound, signIn.StatusCode);
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, form.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, signOut.StatusCode);
@@ -53,6 +53,18 @@ public sealed class ModeTests
         using var response = await api.Client.PostAsJsonAsync("/api/v1/search", new { query = "anything" }, Cancellation);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Demo_has_no_answers_from_documents()
+    {
+        await using var model = await FakeModel.StartAsync();
+        await using var api = await RunningApi.StartAsync(null, model.Settings);
+
+        using var response = await api.Client.PostAsJsonAsync("/api/v1/answers", new { question = "anything" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("""{"mode":"Demo","user":null,"explanations":true,"answers":false}""", await api.Client.GetStringAsync(SessionRequests.Session, Cancellation));
     }
 
     [Theory]

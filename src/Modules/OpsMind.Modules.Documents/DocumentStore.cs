@@ -22,7 +22,7 @@ internal sealed class DocumentStore(DocumentsDbContext database) : IDocuments
     public async Task<IReadOnlyList<DocumentInfo>> ListAsync(TenantId tenant, CancellationToken cancellationToken) =>
         await OfTenant(tenant).OrderByDescending(document => document.UploadedAtUtc).ThenBy(document => document.Id).Select(_toInfo).ToListAsync(cancellationToken);
 
-    public async Task<UploadResult> UploadAsync(TenantId tenant, string name, byte[] content, CancellationToken cancellationToken)
+    public async Task<UploadResult> UploadAsync(TenantId tenant, Guid? uploader, string name, byte[] content, CancellationToken cancellationToken)
     {
         if (FindUsableName(name) is not { } usableName)
         {
@@ -51,7 +51,10 @@ internal sealed class DocumentStore(DocumentsDbContext database) : IDocuments
             return new UploadResult(UploadOutcome.QuotaExceeded);
         }
 
-        var document = new DocumentRecord { Id = Guid.NewGuid(), TenantId = tenant.Value, Name = usableName, Kind = kind, SizeBytes = content.Length, Hash = hash };
+        var document = new DocumentRecord
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.Value, UploadedBy = uploader, Name = usableName, Kind = kind, SizeBytes = content.Length, Hash = hash,
+        };
         database.Files.Add(new FileRecord { Document = document, Content = content });
         await database.SaveChangesAsync(cancellationToken);
         var created = await OfTenant(tenant).Where(stored => stored.Id == document.Id).Select(_toInfo).SingleAsync(cancellationToken);

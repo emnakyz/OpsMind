@@ -61,7 +61,7 @@ internal static class DocumentEndpoints
                 return Problem(ApiTexts.DocumentTooLarge, StatusCodes.Status413PayloadTooLarge);
             }
 
-            var result = await store.UploadAsync(tenant, Uri.UnescapeDataString(fileName ?? ""), content.ToArray(), cancellationToken);
+            var result = await store.UploadAsync(tenant, context.User.FindUserId(), Uri.UnescapeDataString(fileName ?? ""), content.ToArray(), cancellationToken);
             return result.Outcome switch
             {
                 UploadOutcome.Created => TypedResults.Created((string?)null, result.Document),

@@ -5,6 +5,7 @@ namespace OpsMind.Api;
 /// <summary>Keys of the texts that the host itself shows to users.</summary>
 internal static class ApiTexts
 {
+    public const string AnswerModelUnavailable = "answer.model-unavailable";
     public const string DocumentInvalidName = "document.invalid-name";
     public const string DocumentQuotaExceeded = "document.quota-exceeded";
     public const string DocumentTooLarge = "document.too-large";
@@ -23,7 +24,7 @@ internal static class ApiTexts
     public static IReadOnlyDictionary<Language, Texts> Load() =>
         Texts.LoadAll(typeof(ApiTexts).Assembly, new HashSet<string>
         {
-            DocumentInvalidName, DocumentQuotaExceeded, DocumentTooLarge, DocumentTooManyUploads, DocumentTooSlow, DocumentUnsupportedType,
+            AnswerModelUnavailable, DocumentInvalidName, DocumentQuotaExceeded, DocumentTooLarge, DocumentTooManyUploads, DocumentTooSlow, DocumentUnsupportedType,
             InvalidMoment, InvalidQuestion, ModelBusy, ModelUnavailable, SearchBusy, SearchInvalidQuery, SearchTooSlow, SignInFailed,
         });
 }

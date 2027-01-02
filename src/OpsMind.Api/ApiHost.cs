@@ -37,7 +37,7 @@ public static class ApiHost
         builder.Services.AddHealthChecks();
         builder.Services.AddRateLimiter(ConfigureRateLimiter);
         builder.Services.AddIncidentsModule();
-        var explanations = DocumentEmbedder.AddModels(builder.Services, builder.Configuration);
+        var model = DocumentEmbedder.AddModels(builder.Services, builder.Configuration);
 
         var connectionString = Accounts.FindConnectionString(builder.Configuration);
         if (connectionString is not null)
@@ -100,24 +100,32 @@ public static class ApiHost
         {
             var demoTenant = new TenantId(app.Configuration.GetValue<Guid>("Demo:TenantId"));
             getTenant = _ => demoTenant;
-            app.MapDemoSessionEndpoints(explanations);
+            app.MapDemoSessionEndpoints(model);
         }
         else
         {
             getTenant = context => context.User.GetTenant();
-            app.MapSessionEndpoints(texts, explanations);
+            app.MapSessionEndpoints(texts, model);
         }
+
+        // The queue of the model has three places. With accounts one of them always stays for another tenant.
+        var modelSlots = TenantSlots.Create(perTenant: connectionString is null ? 3 : 2, total: 3);
 
         app.MapIncidentEndpoints(getTenant, texts);
         if (connectionString is not null)
         {
             app.MapDocumentEndpoints(getTenant, texts);
-            app.MapSearchEndpoint(getTenant, texts);
+            var searchSlots = SearchEndpoint.CreateSlots();
+            app.MapSearchEndpoint(getTenant, texts, searchSlots);
+            if (model)
+            {
+                app.MapAnswerEndpoint(getTenant, texts, searchSlots, modelSlots);
+            }
         }
 
-        if (explanations)
+        if (model)
         {
-            app.MapExplanationEndpoint(getTenant, texts);
+            app.MapExplanationEndpoint(getTenant, texts, modelSlots);
         }
 
         return app;
@@ -154,6 +162,7 @@ public static class ApiHost
         // shortcut: per process and per client address, move to a shared store and per-tenant limits when there is more than one instance. Behind a proxy all clients share its address until forwarded headers are configured.
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, IPAddress>(context => PerAddress(context, "RateLimit:PermitsPerMinute", 300));
         options.AddPolicy(ExplanationEndpoints.RateLimit, context => PerAddress(context, "RateLimit:ExplanationsPerMinute", 10));
+        options.AddPolicy(AnswerEndpoint.RateLimit, context => PerAddress(context, "RateLimit:AnswersPerMinute", 10));
         options.AddPolicy(DocumentEndpoints.UploadRateLimit, context => PerAddress(context, "RateLimit:UploadsPerMinute", 30));
         options.AddPolicy(SearchEndpoint.RateLimit, context => PerAddress(context, "RateLimit:SearchesPerMinute", 30));
         options.AddPolicy(SessionEndpoints.SignInRateLimit, context => PerAddress(context, "RateLimit:SignInsPerMinute", 10));

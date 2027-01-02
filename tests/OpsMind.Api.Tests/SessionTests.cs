@@ -41,7 +41,7 @@ public sealed class SessionTests(PostgresFixture postgres)
         var session = await api.GetJsonAsync(Session, CookieOf(response));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal($$$"""{"mode":"Accounts","user":{"displayName":"Ada Test","email":"{{{email}}}","tenantName":"Tenant A"},"explanations":false}""", signedIn);
+        Assert.Equal($$$"""{"mode":"Accounts","user":{"displayName":"Ada Test","email":"{{{email}}}","tenantName":"Tenant A"},"explanations":false,"answers":false}""", signedIn);
         Assert.Equal(signedIn, session.GetRawText());
     }
 
@@ -50,13 +50,14 @@ public sealed class SessionTests(PostgresFixture postgres)
     {
         await using var api = await postgres.StartApiAsync();
 
-        Assert.Equal("""{"mode":"Accounts","user":null,"explanations":false}""", (await api.GetJsonAsync(Session, cookie: null)).GetRawText());
+        Assert.Equal("""{"mode":"Accounts","user":null,"explanations":false,"answers":false}""", (await api.GetJsonAsync(Session, cookie: null)).GetRawText());
     }
 
     [Fact]
     public async Task Every_endpoint_outside_the_list_rejects_a_request_without_a_session()
     {
-        await using var api = await postgres.StartApiAsync();
+        // With a model, because some endpoints exist only then.
+        await using var api = await postgres.StartApiAsync("--Ai:Endpoint", "http://127.0.0.1:1/v1", "--Ai:Model", "none");
         var endpoints = api.Services.GetRequiredService<EndpointDataSource>().Endpoints.Cast<RouteEndpoint>()
             .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["*"]).Select(method => (Method: method, Endpoint: endpoint)))
             .ToList();
@@ -66,7 +67,11 @@ public sealed class SessionTests(PostgresFixture postgres)
 
         Assert.Equal(_anonymousEndpoints, names[true].Order(StringComparer.Ordinal));
         Assert.Superset(
-            new HashSet<string> { "GET /api/v1/documents/", "POST /api/v1/documents/", "GET /api/v1/documents/{id:guid}/sections", "DELETE /api/v1/documents/{id:guid}", "POST /api/v1/search" },
+            new HashSet<string>
+            {
+                "GET /api/v1/documents/", "POST /api/v1/documents/", "GET /api/v1/documents/{id:guid}/sections", "DELETE /api/v1/documents/{id:guid}", "POST /api/v1/search",
+                "POST /api/v1/answers",
+            },
             names[false].ToHashSet());
 
         foreach (var name in names[false])

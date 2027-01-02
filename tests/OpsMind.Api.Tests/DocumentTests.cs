@@ -92,7 +92,7 @@ public sealed class DocumentTests(PostgresFixture postgres)
         var results = await Task.WhenAll(Enumerable.Range(1, 5).Select(async number =>
         {
             await using var scope = api.Services.CreateAsyncScope();
-            return await scope.ServiceProvider.GetRequiredService<IDocuments>().UploadAsync(new TenantId(tenant), $"copy {number}.txt", content, Cancellation);
+            return await scope.ServiceProvider.GetRequiredService<IDocuments>().UploadAsync(new TenantId(tenant), uploader: null, $"copy {number}.txt", content, Cancellation);
         }));
         using var again = await api.UploadAsync(cookie, "copy 6.txt", content);
         var known = await again.Content.ReadAsStringAsync(Cancellation);
@@ -104,6 +104,31 @@ public sealed class DocumentTests(PostgresFixture postgres)
         Assert.Equal($"[{known}]", (await api.GetJsonAsync(Documents, cookie)).GetRawText());
 
         await api.AddDocumentAsync(await SignInToNewTenantAsync(api), "copy.txt", content);
+    }
+
+    [Fact]
+    public async Task Uploader_is_the_user_of_the_session()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var tenant = await postgres.CreateTenantAsync();
+        var (first, second) = (await postgres.CreateUserAsync(tenant), await postgres.CreateUserAsync(tenant));
+        var (firstCookie, secondCookie) = (await api.SignInAsync(first), await api.SignInAsync(second));
+
+        var mine = await api.AddDocumentAsync(firstCookie, "mine.txt", "mine"u8.ToArray());
+        var theirs = await api.AddDocumentAsync(secondCookie, "theirs.txt", "theirs"u8.ToArray());
+        using var again = await api.UploadAsync(secondCookie, "again.txt", "mine"u8.ToArray());
+
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal((1, 1), (await CountAsync(mine, first), await CountAsync(theirs, second)));
+        Assert.DoesNotContain("uploadedBy", (await api.GetJsonAsync(Documents, firstCookie)).GetRawText(), StringComparison.OrdinalIgnoreCase);
+
+        Task<int> CountAsync(Guid document, string email) => postgres.ExecuteAsync(
+            """
+            UPDATE documents."Documents" SET "Name" = "Name"
+            WHERE "Id" = $1 AND "UploadedBy" = (SELECT "Id" FROM identity."Accounts" WHERE "Email" = $2)
+            """,
+            document,
+            email);
     }
 
     [Fact]

@@ -9,7 +9,8 @@ namespace OpsMind.Api;
 
 /// <param name="User">Null without a session, and always null in the demo.</param>
 /// <param name="Explanations">Whether a language model is configured, so that the client can offer to ask it.</param>
-internal sealed record SessionResponse(SessionMode Mode, SessionUser? User, bool Explanations);
+/// <param name="Answers">Whether it also answers from documents, which needs accounts.</param>
+internal sealed record SessionResponse(SessionMode Mode, SessionUser? User, bool Explanations, bool Answers);
 
 internal sealed record SessionUser(string DisplayName, string Email, string TenantName);
 
@@ -28,14 +29,14 @@ internal static class SessionEndpoints
 
     private const string Route = "/api/v1/session";
 
-    public static void MapDemoSessionEndpoints(this WebApplication app, bool explanations)
+    public static void MapDemoSessionEndpoints(this WebApplication app, bool model)
     {
-        app.MapGet(Route, () => new SessionResponse(SessionMode.Demo, null, explanations));
+        app.MapGet(Route, () => new SessionResponse(SessionMode.Demo, null, Explanations: model, Answers: false));
         app.MapPost(Route, () => TypedResults.NotFound());
         app.MapDelete(Route, () => TypedResults.NoContent());
     }
 
-    public static void MapSessionEndpoints(this WebApplication app, IReadOnlyDictionary<Language, Texts> texts, bool explanations)
+    public static void MapSessionEndpoints(this WebApplication app, IReadOnlyDictionary<Language, Texts> texts, bool model)
     {
         app.MapGet(Route, async (ClaimsPrincipal user, ITenants tenants, CancellationToken cancellationToken) =>
         {
@@ -44,7 +45,8 @@ internal static class SessionEndpoints
             return new SessionResponse(SessionMode.Accounts, tenantName is null
                 ? null
                 : new SessionUser(user.FindFirstValue(ClaimTypes.Name)!, user.FindFirstValue(ClaimTypes.Email)!, tenantName),
-                explanations);
+                Explanations: model,
+                Answers: model);
         }).AllowAnonymous();
 
         app.MapPost(Route, async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> (
@@ -64,7 +66,7 @@ internal static class SessionEndpoints
             }
 
             await Accounts.SignInAsync(context, await accounts.StartSessionAsync(account.Id, cancellationToken), account);
-            return TypedResults.Ok(new SessionResponse(SessionMode.Accounts, new SessionUser(account.DisplayName, account.Email, tenantName), explanations));
+            return TypedResults.Ok(new SessionResponse(SessionMode.Accounts, new SessionUser(account.DisplayName, account.Email, tenantName), Explanations: model, Answers: model));
         }).AllowAnonymous().RequireRateLimiting(SignInRateLimit);
 
         app.MapDelete(Route, async (HttpContext context, IAccounts accounts) =>
