@@ -51,6 +51,9 @@ public enum DocumentFailure
 
     /// <summary>The worker died every time it processed the document.</summary>
     Crashed,
+
+    /// <summary>The documents of the tenant have too much text together.</summary>
+    QuotaExceeded,
 }
 
 /// <param name="Text">Untrusted text of the document, including its heading.</param>

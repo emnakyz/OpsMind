@@ -37,7 +37,8 @@ içine karışmadan görürsünüz.
 | Derleme kuralları | Sabitlenmiş SDK, merkezi paket sürümleri, hata sayılan uyarılar, restore sırasında NuGet güvenlik açığı denetimi | Çalışıyor |
 | Sürekli entegrasyon | Debug ve Release yapılandırmalarında derleme ve test, uçtan uca testler, NuGet ve npm denetimi, tüm Git geçmişinde gizli bilgi taraması | Çalışıyor |
 | Dil desteği | Arayüz, API ve analiz metinleri. Varsayılan dil Türkçe, eksiksiz İngilizce desteği | Çalışıyor |
-| Belgelerde arama ve yanıt | Türkçe ve İngilizce belgelerde birlikte arama, kaynak gösteren yanıtlar | Planlandı (M5-M7) |
+| Belgelerde arama | Türkçe ve İngilizce belgelerin bölümlerini kelimeyle, isteğe bağlı yerel bir modelle iki dil arasında anlama göre de bulur. Yalnızca API, hesap gerektirir | Çalışıyor (v0.1.0 sonrası) |
+| Belgelerden yanıt | Kaynak gösteren yanıtlar, belge ve soru ekranları | Planlandı (M6, M7) |
 | Değerlendirme | Referans veri kümesi (golden dataset), kaynağa dayanma (groundedness) ve kaynak gösterme metrikleri | Planlandı (M8) |
 | Model destekli olay analizi | Önceliklendirme (triage), teşhis, aksiyon planları | Planlandı (M9) |
 | Araçlar ve onaylar | Yan etkisi olan araç çağrıları ancak insan onayından sonra çalışır | Planlandı (M10) |
@@ -177,12 +178,15 @@ güvenilmez kabul edilir, bu yüzden API'nin içinde hiç açılmaz ([ADR 0009](
 dotnet run --project src/OpsMind.Api -- process-documents   # aynı ayarlarla ikinci bir pencerede
 ```
 
+Bir dosya işleyiciyi çökertirse komut onu yeniden başlatır. Güncellemeden sonra önce `migrate` komutunu yeniden çalıştırın.
+
 | İstek | Ne yapar |
 |---|---|
 | `POST /api/v1/documents` | En fazla 20 MB'lık dosya yükler: ham gövde, `application/octet-stream`, ad `X-File-Name` başlığında |
 | `GET /api/v1/documents` | Kiracının belgelerini durumlarıyla listeler |
 | `GET /api/v1/documents/{id}/sections` | Çıkarılan metni yerleriyle verir |
 | `DELETE /api/v1/documents/{id}` | Dosyayı ve metnini siler |
+| `POST /api/v1/search` | `{ "query": "..." }` için belge bölümlerini bulur |
 
 Denemek için uydurma belgeler [`docs/samples`](docs/samples/) klasöründe. Metin içermeyen taranmış PDF'ler henüz okunamıyor.
 
@@ -204,6 +208,21 @@ Bu bilgisayarın dışındaki bir adres için ayrıca `Ai__AllowRemote=true` ger
 olabilir. Küçük ölçümümüzde (`eng/ai-eval.mjs`, 20 soru, tek olay, 2026-12-29) bu model yanıtlanabilir 12 sorunun
 11'ini uygun kanıtla yanıtladı, kanıtların yanıtlamadığı 8 sorunun 7'sini reddetti. Yönergeler aynı sorularla
 ayarlandı, bu yüzden başka sorularda sonuç daha düşük olabilir.
+
+### Anlama göre arama
+
+Belgelerde arama modelsiz de, yalnızca kelimelerle çalışır. İkinci bir model, Türkçe sorunun İngilizce belgeyi bulmasını
+sağlar, tersi de geçerlidir ([ADR 0010](docs/adr/0010-hybrid-search.md), İngilizce). Hem API hem `process-documents`
+için ayarlayın:
+
+```powershell
+ollama pull bge-m3   # 1,2 GB
+$env:Ai__Endpoint = "http://127.0.0.1:11434/v1"
+$env:Ai__EmbeddingModel = "bge-m3"
+```
+
+21 soruluk ölçümümüzde doğru bölüm 20 soruda ilk üç sonuçtaydı, yalnızca kelimelerle 10 soruda. Soru kümesi küçük;
+ölçümün neyi göstermediği [ayrıntılarda](docs/ai-features/hybrid-search.md) yazıyor (İngilizce).
 
 ## Derleme ve test
 

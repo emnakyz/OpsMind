@@ -41,12 +41,13 @@ public sealed partial class PostgresFixture : IAsyncLifetime
         _keys.Delete(recursive: true);
     }
 
-    /// <summary>The host with accounts, in Production unless the arguments say otherwise. The limits for sign-ins and uploads are out of the way unless a test sets them.</summary>
+    /// <summary>The host with accounts, in Production unless the arguments say otherwise. The limits for sign-ins, uploads and searches are out of the way unless a test sets them.</summary>
     internal Task<RunningApi> StartApiAsync(params string[] args) => StartApiAsync(ConnectionString, args);
 
     internal Task<RunningApi> StartApiAsync(string connectionString, string[] args, Action<WebApplication>? configure = null) => RunningApi.StartAsync(
         configure,
-        ["--ConnectionStrings:OpsMind", connectionString, "--DataProtection:KeysDirectory", _keys.FullName, "--RateLimit:SignInsPerMinute", "1000", "--RateLimit:UploadsPerMinute", "1000", .. args]);
+        ["--ConnectionStrings:OpsMind", connectionString, "--DataProtection:KeysDirectory", _keys.FullName, "--RateLimit:SignInsPerMinute", "1000", "--RateLimit:UploadsPerMinute", "1000",
+            "--RateLimit:SearchesPerMinute", "1000", .. args]);
 
     /// <summary>Creates a user with <see cref="Password"/> and returns the e-mail address.</summary>
     public async Task<string> CreateUserAsync(Guid tenant)

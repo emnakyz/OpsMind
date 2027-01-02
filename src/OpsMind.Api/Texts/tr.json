@@ -9,5 +9,8 @@
   "explanation.invalid-question": "Soru boş olamaz ve en fazla 300 karakter olabilir.",
   "explanation.model-busy": "Dil modeli başka soruları yanıtlıyor. Biraz sonra yeniden deneyin.",
   "explanation.model-unavailable": "Dil modeline ulaşılamıyor. Analiz bundan etkilenmez.",
+  "search.busy": "Başka aramalar hâlâ sürüyor. Biraz sonra yeniden deneyin.",
+  "search.invalid-query": "Arama boş olamaz ve en fazla 300 karakter olabilir.",
+  "search.too-slow": "Arama çok uzun sürdüğü için durduruldu. Biraz sonra yeniden deneyin.",
   "session.sign-in-failed": "Oturum açılamadı. E-posta adresinizi ve parolanızı kontrol edin veya daha sonra yeniden deneyin."
 }

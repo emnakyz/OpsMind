@@ -93,7 +93,7 @@ public sealed class ArchitectureRulesTests
         Assert.Equal(
             [
                 "AssemblyMarker", "DocumentFailure", "DocumentInfo", "DocumentKind", "DocumentSection", "DocumentStatus", "DocumentsModule",
-                "IDocuments", "SectionPlace", "UploadOutcome", "UploadResult",
+                "IDocumentSearch", "IDocuments", "ITextEmbedder", "SearchHit", "SearchMatch", "SearchResult", "SectionPlace", "UploadOutcome", "UploadResult",
             ],
             PublicTypesOf(ArchitectureModel.DocumentsAssembly));
         Assert.Equal(["Account", "AssemblyMarker", "IAccounts", "IdentityModule"], PublicTypesOf(ArchitectureModel.IdentityAssembly));

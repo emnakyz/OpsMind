@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Search in documents through the API, by words and, with an optional local embedding model, by meaning across Turkish and
+  English. Run `migrate` after updating.
 - Document upload through the API for PDF, DOCX, Markdown, text and log files, and the command `process-documents` that
   turns them into text.
 - Questions about a moment of an incident, answered by an optional local language model. Every answer is checked against

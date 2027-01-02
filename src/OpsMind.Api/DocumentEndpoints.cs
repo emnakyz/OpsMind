@@ -19,7 +19,7 @@ internal static class DocumentEndpoints
     public static void MapDocumentEndpoints(this WebApplication app, Func<HttpContext, TenantId> tenantOf, IReadOnlyDictionary<Language, Texts> texts)
     {
         var documents = app.MapGroup(Route);
-        var slots = UploadLimits.CreateSlots();
+        var slots = TenantSlots.Create(UploadLimits.MaxRunningPerTenant, UploadLimits.MaxRunning);
 
         documents.MapGet("/", (HttpContext context, IDocuments store, CancellationToken cancellationToken) => store.ListAsync(tenantOf(context), cancellationToken));
 

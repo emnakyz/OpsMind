@@ -45,6 +45,9 @@ internal sealed class TurnRecord
     public Guid TenantId { get; init; }
 
     public DateTimeOffset LastTurnAtUtc { get; init; }
+
+    /// <summary>The same for the embedding of its chunks, which has turns of its own.</summary>
+    public DateTimeOffset? LastEmbeddingAtUtc { get; init; }
 }
 
 /// <summary>Apart from the document, so that lists never load files.</summary>
@@ -76,6 +79,39 @@ internal sealed class SectionRecord
     public required string Text { get; init; }
 }
 
+/// <summary>
+/// A section or a part of it, as search finds it. Entity Framework does not know two more columns, because it has no type for them: "Words", which the
+/// database computes from the text, and "Embedding". Only SQL uses them.
+/// </summary>
+internal sealed class ChunkRecord
+{
+    /// <summary>Never used again, so a late embedding cannot reach the chunk that replaced this one.</summary>
+    public long Id { get; init; }
+
+    public Guid DocumentId { get; init; }
+
+    public int SectionNumber { get; init; }
+
+    public SectionRecord? Section { get; init; }
+
+    /// <summary>Starts at 1 in every section.</summary>
+    public int Number { get; init; }
+
+    /// <summary>What the text belongs to and may not repeat: the name of the document and, after the first part of a section, its heading. Both searches use it.</summary>
+    public required string Context { get; init; }
+
+    public required string Text { get; init; }
+
+    /// <summary>The language of the document, which decides how its words are indexed.</summary>
+    public string? Language { get; init; }
+
+    /// <summary>The model that made the embedding, or that made none because it refuses the text. Null while the chunk waits for its first model.</summary>
+    public string? EmbeddingModel { get; init; }
+
+    /// <summary>How often a working model refused the text. After the first time it is tried alone.</summary>
+    public int EmbeddingFailures { get; init; }
+}
+
 internal sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> options) : DbContext(options)
 {
     private const string Schema = "documents";
@@ -86,11 +122,17 @@ internal sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> op
 
     public DbSet<SectionRecord> Sections => Set<SectionRecord>();
 
+    public DbSet<ChunkRecord> Chunks => Set<ChunkRecord>();
+
     public DbSet<TurnRecord> Turns => Set<TurnRecord>();
 
     // The history table lives in the schema of the module, so that modules migrate independently.
     public static void Configure(DbContextOptionsBuilder options, string? connectionString) =>
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", Schema));
+
+    /// <summary>Lets others that want to add something to the tenant wait until the end of the transaction.</summary>
+    public Task LockTenantAsync(Guid tenant, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({tenant}::text, 0))", cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -121,6 +163,12 @@ internal sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> op
         {
             section.HasKey(s => new { s.DocumentId, s.Number });
             section.HasOne(s => s.Document).WithMany().HasForeignKey(s => s.DocumentId);
+        });
+        modelBuilder.Entity<ChunkRecord>(chunk =>
+        {
+            chunk.HasOne(c => c.Section).WithMany().HasForeignKey(c => new { c.DocumentId, c.SectionNumber });
+            chunk.HasIndex(c => new { c.DocumentId, c.SectionNumber, c.Number }).IsUnique();
+            chunk.HasIndex(c => c.EmbeddingModel);
         });
     }
 }

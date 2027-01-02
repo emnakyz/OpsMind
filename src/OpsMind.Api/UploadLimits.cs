@@ -1,7 +1,5 @@
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
-using OpsMind.BuildingBlocks;
 
 namespace OpsMind.Api;
 
@@ -10,15 +8,8 @@ internal static class UploadLimits
 {
     public static readonly MinDataRate MinDataRate = new(bytesPerSecond: 10 * 1024, gracePeriod: TimeSpan.FromSeconds(10));
 
-    private const int MaxRunningPerTenant = 2;
-    private const int MaxRunning = 6;
-
-    // shortcut: per process, like the rate limits.
-    public static PartitionedRateLimiter<TenantId> CreateSlots() => PartitionedRateLimiter.CreateChained(
-        PartitionedRateLimiter.Create<TenantId, TenantId>(tenant =>
-            RateLimitPartition.GetConcurrencyLimiter(tenant, _ => new ConcurrencyLimiterOptions { PermitLimit = MaxRunningPerTenant })),
-        PartitionedRateLimiter.Create<TenantId, bool>(_ =>
-            RateLimitPartition.GetConcurrencyLimiter(true, _ => new ConcurrencyLimiterOptions { PermitLimit = MaxRunning })));
+    public const int MaxRunningPerTenant = 2;
+    public const int MaxRunning = 6;
 
     /// <summary>HTTP/2 shares one connection between requests and keeps the rate of the server; the limit of the duration holds for both.</summary>
     public static void RequireMinDataRate(HttpContext context)

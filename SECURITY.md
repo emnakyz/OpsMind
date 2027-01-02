@@ -52,10 +52,10 @@ Out of scope:
 |---|---|---|
 | Password reset, multi-factor authentication, single sign-on | None. An operator creates accounts | Not scheduled |
 | Roles | Every account of a tenant has the same rights | M10 |
-| Second barrier for tenant isolation in the database (row-level security) | Isolation is enforced in code and covered by tests | With the first tenant data in the database |
+| Second barrier for tenant isolation in the database (row-level security) | Isolation is enforced in code and covered by tests | Before any shared deployment |
 | Encryption of the session key files at rest | None. Protect the directory in `DataProtection:KeysDirectory` | Deployment |
-| Document upload validation | No upload feature | M4 |
-| Access control on retrieved documents | No retrieval feature | M5 |
+| Malware scan of uploaded documents | None. Type, size and content limits apply, files are parsed in a separate process with a memory limit, and the API never returns an uploaded file | Not scheduled |
+| Access rights below the tenant | Every account of a tenant can search and read all documents of the tenant | M10 |
 | Human approval for tool calls | No tool feature | M10 |
 | Prompt injection defenses, secret and personal data redaction, token budgets | None. A basic request rate limit per client address exists | M13 |
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using OpsMind.Modules.Documents.Parsing;
 
 namespace OpsMind.Modules.Documents;
@@ -11,11 +12,15 @@ internal enum WorkResult
     OthersAtWork,
     Processed,
     ParserHangs,
+    ModelUnavailable,
 }
 
 internal sealed class DocumentWorker(DocumentsDbContext database)
 {
     private const int MaxAttempts = 3;
+
+    // A heading can be as long as the document, and every part of its section would carry it.
+    private const int MaxHeadingLength = 200;
 
     // Longer than parsing may take plus reading and storing. After that the worker is taken for dead.
     private static readonly TimeSpan _claimLifetime = TimeSpan.FromMinutes(3);
@@ -24,6 +29,9 @@ internal sealed class DocumentWorker(DocumentsDbContext database)
     public Func<DocumentKind, byte[], CancellationToken, ParsedDocument> Parse { get; init; } = DocumentParser.Parse;
 
     public TimeSpan ParseLimit { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Per tenant, because a search compares with all of them. With this many it takes about a second.</summary>
+    public int MaxChunks { get; init; } = 50_000;
 
     public async Task<WorkResult> ProcessNextAsync(Guid worker, Action<Guid> claimed, CancellationToken cancellationToken)
     {
@@ -111,7 +119,15 @@ internal sealed class DocumentWorker(DocumentsDbContext database)
 
     private async Task StoreAsync(DocumentRecord document, ParsedDocument parsed, CancellationToken cancellationToken)
     {
+        var chunks = parsed.Sections.SelectMany(section => ChunksOf(document, section.Number, section.Place.Heading, section.Text, parsed.Language)).ToList();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (!await HasRoomAsync(document, chunks.Count, cancellationToken))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            await FailAsync(document, DocumentFailure.QuotaExceeded, cancellationToken);
+            return;
+        }
+
         var stillClaimed = await Claimed(document).ExecuteUpdateAsync(
             set => set
                 .SetProperty(d => d.Status, DocumentStatus.Ready)
@@ -135,9 +151,78 @@ internal sealed class DocumentWorker(DocumentsDbContext database)
             ToLine = section.Place.ToLine,
             Text = section.Text,
         }));
+        database.Chunks.AddRange(chunks);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+
+    /// <summary>Gives documents that were ready before there were chunks theirs, the oldest first. Does nothing for the others.</summary>
+    /// <returns>How many documents stay without, because the database refuses their text or the tenant has no room.</returns>
+    public async Task<int> AddMissingChunksAsync(CancellationToken cancellationToken)
+    {
+        var refused = 0;
+        var documents = await database.Documents
+            .Where(d => d.Status == DocumentStatus.Ready && !database.Chunks.Any(chunk => chunk.DocumentId == d.Id))
+            .OrderBy(d => d.UploadedAtUtc).AsNoTracking().ToListAsync(cancellationToken);
+        foreach (var document in documents)
+        {
+            try
+            {
+                refused += await AddMissingChunksAsync(document, cancellationToken) ? 0 : 1;
+            }
+            // One document must not keep the others from being found. Without a connection all would fail, so that is not caught.
+            catch (Exception exception) when (exception.GetBaseException() is PostgresException)
+            {
+                refused++;
+            }
+
+            database.ChangeTracker.Clear();
+        }
+
+        return refused;
+    }
+
+    private async Task<bool> AddMissingChunksAsync(DocumentRecord document, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var sections = await database.Sections.AsNoTracking().Where(section => section.DocumentId == document.Id).OrderBy(section => section.Number).ToListAsync(cancellationToken);
+        var chunks = sections.SelectMany(section => ChunksOf(document, section.Number, section.Heading, section.Text, document.Language)).ToList();
+        if (chunks.Count > 0 && !await HasRoomAsync(document, chunks.Count, cancellationToken))
+        {
+            return false;
+        }
+
+        // A worker may have replaced the text or added the chunks since the list was made. From here on it waits.
+        var unchanged = (await database.Documents.FromSql($"""SELECT * FROM documents."Documents" WHERE "Id" = {document.Id} FOR UPDATE""").AsNoTracking().ToListAsync(cancellationToken))
+            .Any(now => now.Status == DocumentStatus.Ready && now.Attempts == document.Attempts);
+        if (unchanged && !await database.Chunks.AnyAsync(chunk => chunk.DocumentId == document.Id, cancellationToken))
+        {
+            database.Chunks.AddRange(chunks);
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return true;
+    }
+
+    // Holds the lock of the tenant until the end of the transaction, so that parallel workers cannot exceed the limit together.
+    private async Task<bool> HasRoomAsync(DocumentRecord document, int chunks, CancellationToken cancellationToken)
+    {
+        await database.LockTenantAsync(document.TenantId, cancellationToken);
+        return chunks + await database.Chunks.CountAsync(
+            chunk => chunk.DocumentId != document.Id && chunk.Section!.Document!.TenantId == document.TenantId, cancellationToken) <= MaxChunks;
+    }
+
+    private static IEnumerable<ChunkRecord> ChunksOf(DocumentRecord document, int section, string? heading, string text, string? language) =>
+        Chunker.Split(text, heading).Select((part, index) => new ChunkRecord
+        {
+            DocumentId = document.Id,
+            SectionNumber = section,
+            Number = index + 1,
+            Context = index == 0 || string.IsNullOrEmpty(heading) ? document.Name : $"{document.Name}\n{Chunker.Shorten(heading, MaxHeadingLength)}", // The first part starts with the heading.
+            Text = part,
+            Language = language,
+        });
 
     private async Task FailAsync(DocumentRecord document, DocumentFailure failure, CancellationToken cancellationToken)
     {

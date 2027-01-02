@@ -23,6 +23,50 @@ namespace OpsMind.Modules.Documents.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("OpsMind.Modules.Documents.ChunkRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Context")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EmbeddingFailures")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EmbeddingModel")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SectionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmbeddingModel");
+
+                    b.HasIndex("DocumentId", "SectionNumber", "Number")
+                        .IsUnique();
+
+                    b.ToTable("Chunks", "documents");
+                });
+
             modelBuilder.Entity("OpsMind.Modules.Documents.DocumentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -134,12 +178,26 @@ namespace OpsMind.Modules.Documents.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("LastEmbeddingAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("LastTurnAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("TenantId");
 
                     b.ToTable("Turns", "documents");
+                });
+
+            modelBuilder.Entity("OpsMind.Modules.Documents.ChunkRecord", b =>
+                {
+                    b.HasOne("OpsMind.Modules.Documents.SectionRecord", "Section")
+                        .WithMany()
+                        .HasForeignKey("DocumentId", "SectionNumber")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Section");
                 });
 
             modelBuilder.Entity("OpsMind.Modules.Documents.FileRecord", b =>
