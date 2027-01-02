@@ -34,6 +34,32 @@ public sealed class TriagerTests
     }
 
     [Fact]
+    public async Task Quote_that_is_not_in_the_request_gets_one_more_attempt()
+    {
+        using var better = new RecordingModel(Answer("the whole company", "Many", "VPN", "Stopped", "VPN", "Network"), Answer("Evden çalışıyorum", "One", "VPN", "Stopped", "VPN", "Network"));
+        using var same = new RecordingModel(Answer("the whole company", "Many", "VPN", "Stopped", "VPN", "Network"), Answer("everybody", "Many", "VPN", "Stopped", "VPN", "Network"));
+
+        Assert.Equal(TriageAffected.One, (await ProposeAsync(better))!.Affected!.Value);
+        var partly = await ProposeAsync(same);
+        Assert.Null(partly!.Affected);
+        Assert.Equal(TriageCategory.Network, partly.Category!.Value);
+
+        static Task<TriageProposal?> ProposeAsync(RecordingModel model) =>
+            new Triager(new ModelQueue(model)).ProposeAsync(Title, Description, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("one", "Lost company phone", null)]
+    [InlineData("many", "Our office in Germany", null)]
+    [InlineData("one", "The phone of one colleague", "one")]
+    [InlineData("phone one", "my phone one", "phone one")]
+    [InlineData("ps aux grep api", "Run ps aux | grep api now", "ps aux | grep api")]
+    [InlineData("a+b (c)", "x a+b (c) y", "a+b (c)")]
+    [InlineData("| it is | down |", "it\n  is\tdown", "it is down")]
+    public void Quote_is_found_as_whole_words_and_shown_as_written(string quote, string text, string? expected) =>
+        Assert.Equal(expected, AnswerCheck.FindQuote(quote, 3, [text]));
+
+    [Fact]
     public void Quote_can_go_over_the_end_of_a_line() =>
         Assert.Equal("çalışıyorum, sabahtan", Read("çalışıyorum, sabahtan", "One", "", "NotStated", "", "Other")!.Affected!.Quote);
 
@@ -45,5 +71,8 @@ public sealed class TriagerTests
     public void Answer_in_another_form_is_refused(string answer) => Assert.Null(Triager.Read(answer, Title, Description));
 
     private static TriageProposal? Read(string affectedQuote, string affected, string workQuote, string work, string categoryQuote, string category) =>
-        Triager.Read(System.Text.Json.JsonSerializer.Serialize(new { affectedQuote, affected, workQuote, work, categoryQuote, category }), Title, Description);
+        Triager.Read(Answer(affectedQuote, affected, workQuote, work, categoryQuote, category), Title, Description);
+
+    private static string Answer(string affectedQuote, string affected, string workQuote, string work, string categoryQuote, string category) =>
+        System.Text.Json.JsonSerializer.Serialize(new { affectedQuote, affected, workQuote, work, categoryQuote, category });
 }

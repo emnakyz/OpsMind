@@ -99,6 +99,17 @@ public sealed class PlannerTests
     }
 
     [Fact]
+    public async Task Cancelled_plan_is_not_reported_as_a_broken_model()
+    {
+        using var model = new RecordingModel();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new Planner(new ModelQueue(model)).PlanAsync("VPN", "down", _sources, Language.English, cancelled.Token));
+    }
+
+    [Fact]
     public async Task Long_request_leaves_room_for_a_source()
     {
         using var model = new RecordingModel("""{"relevant":[],"answerable":false,"steps":[]}""");

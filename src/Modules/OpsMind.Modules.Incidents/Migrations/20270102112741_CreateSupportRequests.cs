@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace OpsMind.Modules.Incidents.Migrations;
 
 /// <inheritdoc />
-public partial class CreateSupportRequests : Migration
+internal sealed partial class CreateSupportRequests : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

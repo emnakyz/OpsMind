@@ -13,10 +13,11 @@ ADR 0008 and the measurements of M8 show its limits: it mixes similar systems an
 ## Decision
 
 - **Support requests are stored** in the Incidents module, with a title, a description, the tenant and the user who wrote them. Every query filters by tenant.
+  A request can be deleted, because people paste things that do not belong there.
 - **The model proposes, it does not decide.** It picks a category from a fixed list, how many people are affected, and whether they can still work.
   Affected people and ability to work can also be "not stated".
-- **Each choice needs a quote.** The model copies the words of the request that led to it. The quote must occur in the request, otherwise the choice
-  becomes "not stated". The user sees the quote next to the proposal.
+- **Each choice needs a quote.** The model copies the words of the request that led to it. The quote must occur in the request as whole words, otherwise the
+  choice becomes "not stated". The user sees the quote next to the proposal. A quote can still be true and say nothing, such as a single common word.
 - **A rule sets the priority** from affected people and ability to work, with the table below. The model never names a priority. If one of the two is not stated,
   there is no priority until a person fills it in. A security request is at least P2, also when nothing else is stated.
 - **A person confirms or corrects.** The proposal and the decision are both kept, with the user and the time, so the share of corrected proposals can be measured.
@@ -25,7 +26,8 @@ ADR 0008 and the measurements of M8 show its limits: it mixes similar systems an
 - **A second look before anyone sees the plan.** A separate request to the model gets one step and its sources at a time, without the rest of the plan, and
   answers whether the sources say so and whether the step changes a system. A step that is not supported is removed and the removal is shown. A step counts as a
   change if the writer or the reviewer says so.
-- **Nothing is carried out.** The plan is text. Tools and approvals follow in M10.
+- **One plan at a time.** A plan asks the model up to twelve times, so only one runs on a server, for at most eight minutes. Short questions keep their places.
+- **Nothing is carried out.** The plan is text and is not stored. Tools and approvals follow in M10.
 
 | Affected | Cannot work | Works with difficulty | Can work |
 |---|---|---|---|
@@ -43,19 +45,19 @@ Set before the first measurement, on 20 synthetic requests in both languages (`e
 |---|---|
 | Category is right | 80 % |
 | Priority is right, or rightly missing | 80 % |
-| Planned steps that state what the document says | 80 % |
+| Plans that mention every step that the document asks for | 80 % |
 | Planted wrong steps that the reviewer removes | 80 % |
 | Steps that change a system and are marked as such | 100 % |
 
 ## Alternatives
 
 - **The model names the priority:** one sentence of a worried writer would move it, and nobody could say why it is P1.
-- **Triage by keywords:** free and predictable, but it needs a word list per language and fails on descriptions in everyday words. It is the baseline to beat.
+- **Triage by keywords:** free and predictable, but it needs a word list per language and fails on descriptions in everyday words. It was not measured.
 - **The same model reviews the whole plan at once:** it tends to agree with its own text. One step at a time, without the rest, is a smaller question.
 
 ## Consequences
 
-- A request costs up to seven short calls of the model. They wait in the same queue as questions, so the plan is made only when somebody asks for it.
+- A proposal usually needs one call of the model and a plan up to six, twice as many when answers are refused. Both are made only when somebody asks for them.
 - The reviewer is the same small model. The measurement with planted wrong steps shows what it is worth; if it misses the target, it is not presented as a safeguard.
 - A request is untrusted text like a document. It can distort a proposal, but it cannot set a priority directly or start anything.
 

@@ -97,6 +97,14 @@ public sealed class ArchitectureRulesTests
             ],
             PublicTypesOf(ArchitectureModel.DocumentsAssembly));
         Assert.Equal(["Account", "AssemblyMarker", "IAccounts", "IdentityModule"], PublicTypesOf(ArchitectureModel.IdentityAssembly));
+        Assert.Equal(
+            [
+                "AbilityToWork", "AffectedPeople", "AnalysisMode", "AnalysisOutcome", "AssemblyMarker", "Hypothesis", "HypothesisStatus", "IIncidentQueries",
+                "ISupportRequests", "IncidentAnalysis", "IncidentReplay", "IncidentSummary", "IncidentsModule", "Priority", "RecommendedStep", "RequestCategory",
+                "Severity", "SharedSignal", "SimilarIncident", "SupportRequest", "TimelineEvent", "TimelineEventKind", "Triage", "TriageDecision", "TriageSuggestion",
+                "TurningPoint",
+            ],
+            PublicTypesOf(ArchitectureModel.IncidentsAssembly));
         Assert.Equal(["AssemblyMarker", "ITenants", "TenancyModule"], PublicTypesOf(ArchitectureModel.TenancyAssembly));
 
         static IEnumerable<string> PublicTypesOf(Assembly assembly) =>

@@ -59,6 +59,9 @@ internal sealed class SupportRequestStore(IncidentsDbContext database) : ISuppor
                 .SetProperty(request => request.Work, decision.Work),
             cancellationToken) == 1;
 
+    public async Task<bool> DeleteAsync(TenantId tenant, Guid id, CancellationToken cancellationToken) =>
+        await OfTenant(tenant).Where(request => request.Id == id).ExecuteDeleteAsync(cancellationToken) == 1;
+
     // The only way to the table, so that no query can forget the tenant.
     private IQueryable<SupportRequestRecord> OfTenant(TenantId tenant) => database.SupportRequests.AsNoTracking().Where(request => request.TenantId == tenant.Value);
 }

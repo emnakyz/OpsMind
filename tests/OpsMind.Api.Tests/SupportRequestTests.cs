@@ -65,6 +65,7 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(api, HttpMethod.Put, $"{path}/decision", other, new { category = "Other" }));
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(api, HttpMethod.Post, $"{path}/proposal", other, new { }));
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(api, HttpMethod.Post, $"{path}/plan", other, new { }));
+        Assert.Equal(HttpStatusCode.NotFound, await DeleteAsync(api, path, other));
         Assert.Empty(model.Prompts);
         Assert.Equal(JsonValueKind.Null, (await api.GetJsonAsync(path, owner)).GetProperty("decision").ValueKind);
     }
@@ -78,6 +79,7 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusOfAsync(Requests, null));
         Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusOfAsync(path, null));
+        Assert.Equal(HttpStatusCode.Unauthorized, await DeleteAsync(api, path, null));
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(api, HttpMethod.Post, Requests, null, new { title = "a", description = "b" }));
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(api, HttpMethod.Post, $"{path}/proposal", null, new { }));
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(api, HttpMethod.Post, $"{path}/plan", null, new { }));
@@ -228,6 +230,25 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Plan_sees_the_sections_around_what_was_found()
+    {
+        await using var model = await FakeModel.StartAsync("""{"relevant":[],"answerable":false,"steps":[]}""");
+        await using var api = await postgres.StartApiAsync(model.Settings);
+        var cookie = await SignInToNewTenantAsync(api);
+        await api.AddDocumentAsync(cookie, "runbook.md", "# Zero\nfar\n# One\nnear\n# Two\nbefore\n# Three\nturbine turbine turbine\n# Four\nthen do this\n# Five\nlast\n# Six\ntoo far"u8.ToArray());
+        await api.AddDocumentAsync(cookie, "other.md", "# Other\nA turbine is mentioned here, between many other words that have nothing to do with it."u8.ToArray());
+        await postgres.ProcessDocumentsAsync();
+        var path = $"{Requests}/{(await CreateAsync(api, cookie, "turbine", "turbine")).GetProperty("id").GetGuid()}";
+
+        var plan = await SendAsync(api, HttpMethod.Post, $"{path}/plan", cookie, new { });
+
+        Assert.Equal(
+            ["One", "Two", "Three", "Four", "Five", "Other"],
+            plan.GetProperty("sources").EnumerateArray().Select(source => source.GetProperty("place").GetProperty("heading").GetString()));
+        Assert.Contains("then do this", Assert.Single(model.Prompts));
+    }
+
+    [Fact]
     public async Task Without_a_document_there_is_no_plan_and_the_model_is_not_asked()
     {
         await using var model = await FakeModel.StartAsync();
@@ -239,6 +260,120 @@ public sealed class SupportRequestTests(PostgresFixture postgres)
             """{"outcome":"NotKnown","steps":[],"removed":0,"sources":[],"meaningSearched":false}""",
             (await SendAsync(api, HttpMethod.Post, $"{path}/plan", cookie, new { })).GetRawText());
         Assert.Empty(model.Prompts);
+    }
+
+    [Fact]
+    public async Task Invisible_characters_are_left_out_and_letters_are_composed()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var cookie = await SignInToNewTenantAsync(api);
+
+        var created = await CreateAsync(api, cookie, "a\u202Eb\u200B", "s\u0327ifre\n\u2066yok");
+
+        Assert.Equal("ab \u015Fifre\nyok", $"{created.GetProperty("title").GetString()} {created.GetProperty("description").GetString()}");
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(api, HttpMethod.Post, Requests, cookie, new { title = "\u200B", description = "b" }));
+    }
+
+    [Fact]
+    public async Task Deleted_request_is_gone()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var cookie = await SignInToNewTenantAsync(api);
+        var path = $"{Requests}/{(await CreateAsync(api, cookie, "a", "b")).GetProperty("id").GetGuid()}";
+        await CreateAsync(api, cookie, "stays", "b");
+
+        Assert.Equal(HttpStatusCode.NoContent, await DeleteAsync(api, path, cookie));
+        Assert.Equal(HttpStatusCode.NotFound, await DeleteAsync(api, path, cookie));
+        Assert.Equal("stays", Assert.Single((await api.GetJsonAsync(Requests, cookie)).EnumerateArray()).GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Full_tenant_gets_no_new_request_until_one_is_deleted()
+    {
+        await using var api = await postgres.StartApiAsync();
+        var tenant = await postgres.CreateTenantAsync();
+        var cookie = await api.SignInAsync(await postgres.CreateUserAsync(tenant));
+        await postgres.ExecuteAsync(
+            """INSERT INTO incidents."SupportRequests" ("Id", "TenantId", "Title", "Description") SELECT gen_random_uuid(), $1, 'a', 'b' FROM generate_series(1, 10000)""", tenant);
+
+        Assert.Equal(HttpStatusCode.Conflict, await StatusAsync(api, HttpMethod.Post, Requests, cookie, new { title = "a", description = "b" }));
+        var listed = (await api.GetJsonAsync(Requests, cookie)).EnumerateArray().ToList();
+        Assert.Equal(100, listed.Count);
+        Assert.Equal(HttpStatusCode.NoContent, await DeleteAsync(api, $"{Requests}/{listed[0].GetProperty("id").GetGuid()}", cookie));
+        await CreateAsync(api, cookie, "a", "b");
+    }
+
+    [Fact]
+    public async Task Failed_second_proposal_does_not_erase_the_first()
+    {
+        await using var model = await FakeModel.StartAsync(Proposal, "no JSON", "still none");
+        await using var api = await postgres.StartApiAsync(model.Settings);
+        var cookie = await SignInToNewTenantAsync(api);
+        var path = $"{Requests}/{(await CreateAsync(api, cookie, "VPN", "Bütün ekip çalışamıyor.")).GetProperty("id").GetGuid()}";
+
+        var first = await SendAsync(api, HttpMethod.Post, $"{path}/proposal", cookie, new { });
+        var second = await SendAsync(api, HttpMethod.Post, $"{path}/proposal", cookie, new { });
+
+        Assert.Equal("P2", first.GetProperty("proposal").GetProperty("priority").GetString());
+        Assert.Equal(first.GetRawText(), second.GetRawText());
+        Assert.Equal(3, model.Prompts.Count);
+    }
+
+    [Fact]
+    public async Task Only_one_plan_runs_at_a_time()
+    {
+        await using var model = await FakeModel.StartAsync();
+        await using var api = await postgres.StartApiAsync(model.Settings);
+        var cookie = await SignInToNewTenantAsync(api);
+        var other = await SignInToNewTenantAsync(api);
+        var (path, otherPath) = (await CreateWithDocumentAsync(api, cookie), await CreateWithDocumentAsync(api, other));
+        var inside = new List<HttpStatusCode>();
+        model.Behavior = async context =>
+        {
+            // Asked while the first plan waits for this answer.
+            inside.Add(await StatusAsync(api, HttpMethod.Post, $"{path}/plan", cookie, new { }));
+            inside.Add(await StatusAsync(api, HttpMethod.Post, $"{otherPath}/plan", other, new { }));
+            await FakeModel.WriteAnswerAsync(context, """{"relevant":[],"answerable":false,"steps":[]}""");
+        };
+
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(api, HttpMethod.Post, $"{path}/plan", cookie, new { }));
+        Assert.Equal([HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests], inside);
+        model.Behavior = context => FakeModel.WriteAnswerAsync(context, """{"relevant":[],"answerable":false,"steps":[]}""");
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(api, HttpMethod.Post, $"{otherPath}/plan", other, new { }));
+    }
+
+    [Fact]
+    public async Task Model_that_fails_during_the_review_gives_no_half_plan()
+    {
+        var calls = 0;
+        await using var model = await FakeModel.StartAsync(context =>
+        {
+            if (++calls == 1)
+            {
+                return FakeModel.WriteAnswerAsync(context, """{"relevant":[1],"answerable":true,"steps":[{"text":"Check the line.","sources":[1],"changes":false}]}""");
+            }
+
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            return Task.CompletedTask;
+        });
+        await using var api = await postgres.StartApiAsync(model.Settings);
+        var cookie = await SignInToNewTenantAsync(api);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await StatusAsync(api, HttpMethod.Post, $"{await CreateWithDocumentAsync(api, cookie)}/plan", cookie, new { }));
+        Assert.Equal(2, calls);
+    }
+
+    private async Task<string> CreateWithDocumentAsync(RunningApi api, string cookie)
+    {
+        await api.AddDocumentAsync(cookie, "vpn.txt", "vpn: Check the line first."u8.ToArray());
+        await postgres.ProcessDocumentsAsync();
+        return $"{Requests}/{(await CreateAsync(api, cookie, "VPN", "It is down.")).GetProperty("id").GetGuid()}";
+    }
+
+    private static async Task<HttpStatusCode> DeleteAsync(RunningApi api, string path, string? cookie)
+    {
+        using var response = await api.SendAsync(HttpMethod.Delete, path, cookie);
+        return response.StatusCode;
     }
 
     private static string Normalize(JsonElement element) =>

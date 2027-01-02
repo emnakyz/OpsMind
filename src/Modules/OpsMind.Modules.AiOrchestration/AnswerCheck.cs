@@ -89,19 +89,21 @@ internal static partial class AnswerCheck
             : null;
     }
 
-    /// <summary>Looks up what the model says it copied. Case, line breaks and the marks of lines do not matter.</summary>
-    /// <returns>The words as the text has them, or null when it does not.</returns>
+    /// <summary>Looks up what the model says it copied. Case, line breaks and the marks of lines do not matter, but only whole words count: "one" is not in "phone".</summary>
+    /// <returns>The words as the text has them, on one line, or null when it does not.</returns>
     public static string? FindQuote(string quote, int minLength, IEnumerable<string> texts)
     {
-        quote = Gaps().Replace(quote, " ").Trim(' ', '"', '\'', '“', '”', '.', ',');
-        return quote.Length < minLength
-            ? null
-            : texts
-                .Select(text => Gaps().Replace(text, " "))
-                .Select(text => (text, start: text.IndexOf(quote, StringComparison.OrdinalIgnoreCase)))
-                .Where(match => match.start >= 0)
-                .Select(match => match.text.Substring(match.start, quote.Length))
-                .FirstOrDefault();
+        quote = quote.Trim([.. " \t\n|\"'“”.,"]);
+        if (quote.Length < minLength)
+        {
+            return null;
+        }
+
+        var words = string.Join(@"[\s|]+", Gaps().Split(quote).Select(Regex.Escape));
+        var pattern = $"{(char.IsLetterOrDigit(quote[0]) ? @"(?<![\p{L}\p{N}])" : "")}{words}{(char.IsLetterOrDigit(quote[^1]) ? @"(?![\p{L}\p{N}])" : "")}";
+        return texts.Select(text => Regex.Match(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).FirstOrDefault(match => match.Success) is { } found
+            ? Spaces().Replace(found.Value, " ")
+            : null;
     }
 
     // Without the place: the number of a page or a line is no statement of the document.
@@ -186,6 +188,9 @@ internal static partial class AnswerCheck
 
     [GeneratedRegex(@"[\s|]+")]
     private static partial Regex Gaps();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
 
     [GeneratedRegex(@"\bE\d+\b")]
     private static partial Regex EvidenceIds();

@@ -23,6 +23,9 @@ public interface ISupportRequests
     /// <summary>Keeps what a person decided. A later decision replaces an earlier one.</summary>
     /// <returns>False when there is no such request.</returns>
     Task<bool> DecideAsync(TenantId tenant, Guid id, Guid? user, Triage decision, CancellationToken cancellationToken);
+
+    /// <summary>Removes the request with its proposal and decision. False when there is no such request.</summary>
+    Task<bool> DeleteAsync(TenantId tenant, Guid id, CancellationToken cancellationToken);
 }
 
 /// <param name="Title">Untrusted text.</param>
