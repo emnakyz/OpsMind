@@ -26,8 +26,10 @@ function read(name) {
 function write(name, value) {
   mkdirSync(outDir, { recursive: true });
   // Rename is atomic, so the page never loads a half-written file.
-  writeFileSync(`${fileFor(name)}.tmp`, `window.${name} = ${JSON.stringify(value, null, 1)};\n`);
-  renameSync(`${fileFor(name)}.tmp`, fileFor(name));
+  // An own file for each process: a report can run while the watcher measures.
+  const temporary = `${fileFor(name)}.${process.pid}.tmp`;
+  writeFileSync(temporary, `window.${name} = ${JSON.stringify(value, null, 1)};\n`);
+  renameSync(temporary, fileFor(name));
 }
 
 function report(args) {
