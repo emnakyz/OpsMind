@@ -11,7 +11,7 @@ namespace OpsMind.Modules.AiOrchestration;
 public static class AiOrchestrationModule
 {
     /// <summary>
-    /// Adds <see cref="IExplainer"/> and <see cref="IAnswerer"/> when <c>Ai:Model</c> is configured and <see cref="IEmbedder"/> when <c>Ai:EmbeddingModel</c> is, both at <c>Ai:Endpoint</c>.
+    /// Adds <see cref="IExplainer"/>, <see cref="IAnswerer"/>, <see cref="ITriager"/> and <see cref="IPlanner"/> when <c>Ai:Model</c> is configured and <see cref="IEmbedder"/> when <c>Ai:EmbeddingModel</c> is, both at <c>Ai:Endpoint</c>.
     /// Without any of the three it adds nothing.
     /// </summary>
     /// <returns>Which of the two models were added. The one that explains also answers.</returns>
@@ -59,6 +59,8 @@ public static class AiOrchestrationModule
             services.AddSingleton<ModelQueue>();
             services.AddSingleton<IExplainer, Explainer>();
             services.AddSingleton<IAnswerer, Answerer>();
+            services.AddSingleton<ITriager, Triager>();
+            services.AddSingleton<IPlanner, Planner>();
         }
 
         if (embedder)

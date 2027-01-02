@@ -43,7 +43,8 @@ Demo yolu tamamlandı. **M1 Identity ve Tenancy** (ADR 0007) PR 5 ile birleştir
 **M7** (belge ve soru ekranları) tamamlandı.
 `v0.2.0` 2027-01-02 tarihinde yayımlandı (GitHub sürümü ve GHCR imajı).
 **M8** (kalite ölçümü, ADR 0012) tamamlandı: yanıtlar yerelde kaydedilir, CI puanlar ve uyarır. Sonuç: `docs/ai-features/answers-from-documents.md`.
-Sıradaki: **M9** (talep sınıflandırma ve çözüm planı). Denenmedi: gerçek modelle cevap ekranı, Microsoft Word'ün kendisinin kaydettiği bir dosya.
+**M9** (destek talebi, sınıflandırma ve denetlenen çözüm planı, ADR 0013) tamamlandı; yalnızca API, ekranı M11'de. Plan deneysel: 7 planın 4'ü eksiksiz (yeni taleplerde 4'te 1), hedef %80. Ölçüm: `docs/ai-features/support-requests.md`.
+Sıradaki: **M10** (onaylı tool çağrıları). Denenmedi: gerçek modelle cevap ekranı, Microsoft Word'ün kendisinin kaydettiği bir dosya.
 Gerçek bir PDF ve bir DOCX ile yükleme ve arama denendi, çalıştı.
 
 ## Kullanıcı onayı bekleyenler

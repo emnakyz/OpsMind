@@ -16,6 +16,11 @@ internal static class ApiTexts
     public const string InvalidQuestion = "explanation.invalid-question";
     public const string ModelBusy = "explanation.model-busy";
     public const string ModelUnavailable = "explanation.model-unavailable";
+    public const string RequestDecided = "request.decided";
+    public const string RequestInvalid = "request.invalid";
+    public const string RequestInvalidDecision = "request.invalid-decision";
+    public const string RequestModelUnavailable = "request.model-unavailable";
+    public const string RequestQuotaExceeded = "request.quota-exceeded";
     public const string SearchBusy = "search.busy";
     public const string SearchInvalidQuery = "search.invalid-query";
     public const string SearchTooSlow = "search.too-slow";
@@ -25,6 +30,7 @@ internal static class ApiTexts
         Texts.LoadAll(typeof(ApiTexts).Assembly, new HashSet<string>
         {
             AnswerModelUnavailable, DocumentInvalidName, DocumentQuotaExceeded, DocumentTooLarge, DocumentTooManyUploads, DocumentTooSlow, DocumentUnsupportedType,
-            InvalidMoment, InvalidQuestion, ModelBusy, ModelUnavailable, SearchBusy, SearchInvalidQuery, SearchTooSlow, SignInFailed,
+            InvalidMoment, InvalidQuestion, ModelBusy, ModelUnavailable, RequestDecided, RequestInvalid, RequestInvalidDecision, RequestModelUnavailable, RequestQuotaExceeded,
+            SearchBusy, SearchInvalidQuery, SearchTooSlow, SignInFailed,
         });
 }

@@ -20,7 +20,7 @@ export const MEASURES = {
  */
 const INPUTS = [
   ...DOCUMENT_FOLDERS.flatMap((folder) => documentsIn(folder).map((name) => folder + name)),
-  ...['Answerer.cs', 'AnswerCheck.cs', 'ModelQueue.cs', 'Embedder.cs'].map((name) => `src/Modules/OpsMind.Modules.AiOrchestration/${name}`),
+  ...['Answerer.cs', 'AnswerCheck.cs', 'SourceText.cs', 'ModelQueue.cs', 'Embedder.cs'].map((name) => `src/Modules/OpsMind.Modules.AiOrchestration/${name}`),
   ...['Chunker.cs', 'DocumentSearch.cs', 'EmbeddingWorker.cs', ...documentsIn('src/Modules/OpsMind.Modules.Documents/Parsing/').map((name) => `Parsing/${name}`)]
     .map((name) => `src/Modules/OpsMind.Modules.Documents/${name}`),
   ...['AnswerEndpoint.cs', 'SearchEndpoint.cs', 'DocumentEmbedder.cs'].map((name) => `src/OpsMind.Api/${name}`),

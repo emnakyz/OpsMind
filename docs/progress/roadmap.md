@@ -47,7 +47,7 @@ zaman çizelgesinde gezinir; T anındaki analiz yalnızca T'ye kadar oluşmuş k
 | M6 | Grounded answering | Kaynak gösterimi, citation validation, query rewriting, reranking | Citation coverage ve groundedness eşikleri üzerinde (eşikler milestone başında belirlenir); geçersiz citation reddedilir | M3, M5 | Tamam |
 | M7 | UI: dokümanlar ve sorular | Doküman yükleme, listeleme, silme; arama; kaynaklı yanıt ekranı. Akış (SSE) yok: denetlenmemiş metin gösterilmez (ADR 0008, 0011) | Playwright E2E: doküman yükle, soru sor, kaynaklı yanıtı gör; zararlı belge metni düz metin kalır (test) | M2, M6 | Tamam |
 | M8 | Evaluations | Golden dataset, groundedness, citation coverage, prompt versioning, A/B prompt eval | CI'da eval raporu üretilir; eşik altı sonuç pipeline'ı uyarır | M6 | Tamam |
-| M9 | Incidents | Triage, diagnostic reasoning, action planning, reviewer kontrolü | Triage sınıflandırma doğruluğu golden sette ölçülür; çözüm planı reviewer kontrolünden geçer | M5, M8 | Bekliyor |
+| M9 | Incidents | Triage, diagnostic reasoning, action planning, reviewer kontrolü | Triage sınıflandırma doğruluğu golden sette ölçülür; çözüm planı reviewer kontrolünden geçer | M5, M8 | Tamam |
 | M10 | Tools ve Approvals (kontrollü agent workflow) | Function calling, human-in-the-loop, pause/checkpoint/resume, audit | Onaysız yan etkili tool çağrısı çalışmaz (test); workflow duraklatılıp kaldığı yerden devam eder; her işlem audit'e yazılır | M9 | Bekliyor |
 | M11 | UI: incident ve approval | Incident ekranları, onay ekranı | Playwright E2E: onay isteği görünür, onaylanınca devam eder | M2, M10 | Bekliyor |
 | M12 | MCP | MCP client, ardından güvenli MCP server | Yetkisiz tool çağrısı reddedilir (test) | M10 | Bekliyor |

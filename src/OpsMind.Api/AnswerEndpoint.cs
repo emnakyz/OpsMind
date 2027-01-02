@@ -27,7 +27,7 @@ internal static class AnswerEndpoint
     public const string RateLimit = "answer";
 
     private const int MaxQuestionLength = 300;
-    private const int MaxSources = 6;
+    public const int MaxSources = 6;
 
     /// <param name="app">The host.</param>
     /// <param name="tenantOf">The tenant of the session. Never read the tenant from the request.</param>
@@ -62,13 +62,11 @@ internal static class AnswerEndpoint
 
             try
             {
-                var answer = await answerer.AnswerAsync(
-                    question, [.. hits.Select(hit => new AnswerSource(hit.DocumentName, Describe(hit.Place), hit.Text))], language, cancellationToken);
+                var answer = await answerer.AnswerAsync(question, [.. hits.Select(SourceOf)], language, cancellationToken);
                 return TypedResults.Ok(new AnswerResponse(
                     answer.Outcome,
                     answer.Sentences,
-                    [.. answer.Sources.Zip(hits, (source, hit) => (source, hit)).Select((sent, index) => new AnswerResponseSource(
-                        index + 1, sent.hit.DocumentId, sent.hit.DocumentName, sent.hit.Place, sent.source.Text, sent.hit.UploadedAtUtc, sent.hit.UploadedBy))],
+                    Number(answer.Sources, hits),
                     found.MeaningSearched));
             }
             catch (ModelBusyException)
@@ -84,6 +82,14 @@ internal static class AnswerEndpoint
 
             ProblemHttpResult Problem(string key, int statusCode) => TypedResults.Problem(texts[language][key], statusCode: statusCode);
         }).RequireRateLimiting(RateLimit);
+
+    /// <summary>What the model is given of a hit.</summary>
+    public static AnswerSource SourceOf(SearchHit hit) => new(hit.DocumentName, Describe(hit.Place), hit.Text);
+
+    /// <param name="sent">What the model was given: the first of the hits, perhaps shortened.</param>
+    public static IReadOnlyList<AnswerResponseSource> Number(IReadOnlyList<AnswerSource> sent, IReadOnlyList<SearchHit> hits) =>
+        [.. sent.Zip(hits, (source, hit) => (source, hit)).Select((pair, index) => new AnswerResponseSource(
+            index + 1, pair.hit.DocumentId, pair.hit.DocumentName, pair.hit.Place, pair.source.Text, pair.hit.UploadedAtUtc, pair.hit.UploadedBy))];
 
     private static string Describe(SectionPlace place) => place switch
     {

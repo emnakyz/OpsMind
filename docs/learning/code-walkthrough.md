@@ -198,3 +198,13 @@ Henüz uygulama kodu yazılmadı. Adım 0.1 ve 0.1b dokümantasyon iskeletini ku
 - **Tuzaklar:** `test` soruları talimatı düzeltmek için kullanılırsa `dev` grubuna taşınır ve yerlerine yenisi yazılır. Puanlama, doğru
   yanıta eklenen yanlış cümleyi yalnızca `never` listesinde varsa görür; kaydı okumak yine gerekir. Kayıt ve sorular bir PR ile
   değişebildiği için rapor bu metinleri kaçış işaretleriyle yazar, modelin metnini hiç yazmaz.
+
+### M9 — Destek talepleri ve çözüm planı (ADR 0013)
+- **Önemli dosyalar:** `SupportRequestStore.cs` ve `PriorityRule.cs` (Incidents modülü), `Triager.cs` ve `Planner.cs` (model),
+  `SourceText.cs` (güvenilmeyen metnin modele veriliş biçimi), `SupportRequestEndpoints.cs` (API), `eng/triage-eval.mjs` ve `eng/plan-eval.mjs` (ölçüm).
+- **Kod akışı:** Talep kaydedilir. İstenirse model kategori, etkilenen kişi ve çalışabilme durumu önerir; öncelik tablodan çıkar. İnsan
+  onaylar ya da düzeltir, öneri de saklanır. Plan için belgeler aranır, model adımları yazar, her adım ayrı bir istekle denetlenir.
+- **Karar ve gerekçe:** Model her seçim için talepten, her adım için belgeden alıntı verir; kod alıntıyı metinde arar. Böylece modelin "eminim"
+  demesine güvenilmez. Denetçi planın tamamını değil tek adımı görür, çünkü model kendi yazdığı bütün bir metni onaylamaya yatkındır.
+- **Tuzaklar:** Küçük model seçimi doğrudan yapınca zayıf kaldı, önce tek cümleyle özetleyince düzeldi; şemadaki alan sırası bu yüzden önemlidir.
+  Alıntı tam kelimelerle aranır, yoksa "phone" içindeki "one" kanıt sayılırdı. Bir plan modele 12 kez sorabildiği için aynı anda tek plan çalışır.

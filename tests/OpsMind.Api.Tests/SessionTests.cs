@@ -70,7 +70,8 @@ public sealed class SessionTests(PostgresFixture postgres)
             new HashSet<string>
             {
                 "GET /api/v1/documents/", "POST /api/v1/documents/", "GET /api/v1/documents/{id:guid}/sections", "DELETE /api/v1/documents/{id:guid}", "POST /api/v1/search",
-                "POST /api/v1/answers",
+                "POST /api/v1/answers", "GET /api/v1/requests/", "POST /api/v1/requests/", "GET /api/v1/requests/{id:guid}", "PUT /api/v1/requests/{id:guid}/decision",
+                "POST /api/v1/requests/{id:guid}/proposal", "POST /api/v1/requests/{id:guid}/plan", "DELETE /api/v1/requests/{id:guid}",
             },
             names[false].ToHashSet());
 
@@ -80,7 +81,7 @@ public sealed class SessionTests(PostgresFixture postgres)
             var type = parts[1].StartsWith(DocumentRequests.Documents, StringComparison.Ordinal) ? "application/octet-stream" : "application/json";
             using var body = new ByteArrayContent([]) { Headers = { ContentType = new MediaTypeHeaderValue(type) } };
             using var response = await api.SendAsync(
-                new HttpMethod(parts[0]), parts[1].Replace("{id}", "INC-2041").Replace("{id:guid}", Guid.NewGuid().ToString()), content: parts[0] == "POST" ? body : null);
+                new HttpMethod(parts[0]), parts[1].Replace("{id}", "INC-2041").Replace("{id:guid}", Guid.NewGuid().ToString()), content: parts[0] is "POST" or "PUT" ? body : null);
 
             Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{name} answered {response.StatusCode}.");
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);

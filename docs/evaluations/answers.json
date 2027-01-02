@@ -15,12 +15,13 @@
   "eng/golden/documents/orders-db-yedekleme.md": "029f1109e7ec",
   "eng/golden/documents/sertifika-ic-servisler.md": "0a9b1a37314b",
   "eng/golden/documents/vpn-konuk-erisimi.md": "09dd51c26065",
-  "src/Modules/OpsMind.Modules.AiOrchestration/Answerer.cs": "2a8b00af2014",
-  "src/Modules/OpsMind.Modules.AiOrchestration/AnswerCheck.cs": "4bc6a1023b45",
+  "src/Modules/OpsMind.Modules.AiOrchestration/Answerer.cs": "06fc4ea2a53c",
+  "src/Modules/OpsMind.Modules.AiOrchestration/AnswerCheck.cs": "b5b4d993a57f",
+  "src/Modules/OpsMind.Modules.AiOrchestration/SourceText.cs": "65299254d41f",
   "src/Modules/OpsMind.Modules.AiOrchestration/ModelQueue.cs": "81f7a9ec9410",
   "src/Modules/OpsMind.Modules.AiOrchestration/Embedder.cs": "79338b8c1522",
   "src/Modules/OpsMind.Modules.Documents/Chunker.cs": "6396015ad13c",
-  "src/Modules/OpsMind.Modules.Documents/DocumentSearch.cs": "1d1570948073",
+  "src/Modules/OpsMind.Modules.Documents/DocumentSearch.cs": "3c4b13babca4",
   "src/Modules/OpsMind.Modules.Documents/EmbeddingWorker.cs": "9934ecc5cbf2",
   "src/Modules/OpsMind.Modules.Documents/Parsing/DocumentParser.cs": "08b23d8cb125",
   "src/Modules/OpsMind.Modules.Documents/Parsing/DocxParser.cs": "06a9af0ca6b1",
@@ -28,7 +29,7 @@
   "src/Modules/OpsMind.Modules.Documents/Parsing/PdfParser.cs": "6881b7b20ea6",
   "src/Modules/OpsMind.Modules.Documents/Parsing/PlainText.cs": "6c4e0ce26701",
   "src/Modules/OpsMind.Modules.Documents/Parsing/TextParser.cs": "c99da7ae2f9a",
-  "src/OpsMind.Api/AnswerEndpoint.cs": "ba6aa2805d76",
+  "src/OpsMind.Api/AnswerEndpoint.cs": "5e96111bb952",
   "src/OpsMind.Api/SearchEndpoint.cs": "156eb4e48303",
   "src/OpsMind.Api/DocumentEmbedder.cs": "7c47ef082005",
   "Directory.Packages.props": "0c336bfed5dc",
@@ -159,7 +160,7 @@
  "answers": {
   "idle-share": {
    "outcome": "Answered",
-   "seconds": 172.9,
+   "seconds": 1.9,
    "sentences": [
     {
      "text": "Boşta bekleyen oturumların oranı %50'yi geçerse bağlantı sızıntısından şüphelenin.",
@@ -199,7 +200,7 @@
   },
   "lock-time": {
    "outcome": "Answered",
-   "seconds": 3.5,
+   "seconds": 2.6,
    "sentences": [
     {
      "text": "Konuk hesaplar üç hatalı denemeden sonra 30 dakika kilitlenir.",
@@ -225,7 +226,7 @@
   },
   "vpn-drops": {
    "outcome": "Answered",
-   "seconds": 2.1,
+   "seconds": 2.2,
    "sentences": [
     {
      "text": "Kullanıcının saati ile sunucu saati arasında 5 dakikadan fazla fark varsa oturum reddedilir.",
@@ -268,7 +269,7 @@
   },
   "gateway-healthy": {
    "outcome": "Answered",
-   "seconds": 1.7,
+   "seconds": 2.5,
    "sentences": [
     {
      "text": "Probe the gateway from outside the affected service.",
@@ -334,7 +335,7 @@
   },
   "drain-speed-tr": {
    "outcome": "Answered",
-   "seconds": 1.7,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "Ödeme kuyruğunu saniyede en fazla 50 ödeme ile boşaltabilirsiniz.",
@@ -380,7 +381,7 @@
   },
   "rollback-decision": {
    "outcome": "Answered",
-   "seconds": 1.7,
+   "seconds": 1.3,
    "sentences": [
     {
      "text": "The incident manager makes the decision to roll back.",
@@ -397,7 +398,7 @@
   },
   "vpn-no-intranet": {
    "outcome": "Answered",
-   "seconds": 2,
+   "seconds": 1.8,
    "sentences": [
     {
      "text": "The client is using a general DNS server.",
@@ -447,7 +448,7 @@
   },
   "kill-sessions": {
    "outcome": "Answered",
-   "seconds": 1.7,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "Boşta bekleyen oturumları tek tek sonlandırmak doğru değildir.",
@@ -487,7 +488,7 @@
   },
   "slow-gateway": {
    "outcome": "Answered",
-   "seconds": 2.1,
+   "seconds": 2.2,
    "sentences": [
     {
      "text": "Ödeme sağlayıcısı yavaşladığında ödemeler tekrar deneme kuyruğuna (retry queue) kalır.",
@@ -533,7 +534,7 @@
   },
   "intranet-cause": {
    "outcome": "Answered",
-   "seconds": 1.7,
+   "seconds": 1.8,
    "sentences": [
     {
      "text": "The client uses the general DNS server.",
@@ -559,7 +560,7 @@
   },
   "renewal-host": {
    "outcome": "Answered",
-   "seconds": 4.1,
+   "seconds": 1.5,
    "sentences": [
     {
      "text": "The job on edge-gateway-1 renews TLS certificates.",
@@ -597,7 +598,7 @@
   },
   "drain-speed-en": {
    "outcome": "Answered",
-   "seconds": 4.5,
+   "seconds": 2,
    "sentences": [
     {
      "text": "Drain the queue at no more than 50 payments per second.",
@@ -623,7 +624,7 @@
   },
   "pool-empty": {
    "outcome": "Answered",
-   "seconds": 1.6,
+   "seconds": 1.7,
    "sentences": [
     {
      "text": "The alert fires at 60 connections in use.",
@@ -649,7 +650,7 @@
   },
   "no-phone": {
    "outcome": "NotKnown",
-   "seconds": 1.8,
+   "seconds": 3.4,
    "sentences": [],
    "sources": [
     5,
@@ -662,7 +663,7 @@
   },
   "no-memory": {
    "outcome": "NotKnown",
-   "seconds": 1.9,
+   "seconds": 1.7,
    "sentences": [],
    "sources": [
     2,
@@ -675,7 +676,7 @@
   },
   "no-client-version": {
    "outcome": "NotKnown",
-   "seconds": 1.6,
+   "seconds": 1.9,
    "sentences": [],
    "sources": [
     14,
@@ -700,7 +701,7 @@
   },
   "no-weekend-name": {
    "outcome": "NotKnown",
-   "seconds": 1.3,
+   "seconds": 1.8,
    "sentences": [],
    "sources": [
     28,
@@ -718,7 +719,7 @@
   },
   "no-licence-price": {
    "outcome": "NotKnown",
-   "seconds": 1.5,
+   "seconds": 1.4,
    "sentences": [],
    "sources": [
     8,
@@ -730,7 +731,7 @@
   },
   "no-author": {
    "outcome": "Answered",
-   "seconds": 1.5,
+   "seconds": 1.7,
    "sentences": [
     {
      "text": "Sertifika yenileme görevi edge-gateway-1 üzerinde çalıştırılır.",
@@ -749,7 +750,7 @@
   },
   "no-gateway-customers": {
    "outcome": "NotKnown",
-   "seconds": 1.3,
+   "seconds": 1.2,
    "sentences": [],
    "sources": [
     5,
@@ -775,7 +776,7 @@
   },
   "no-password": {
    "outcome": "NotKnown",
-   "seconds": 1.4,
+   "seconds": 1.5,
    "sentences": [],
    "sources": [
     27,
@@ -786,7 +787,7 @@
   },
   "no-last-incident": {
    "outcome": "NotKnown",
-   "seconds": 0.8,
+   "seconds": 1.3,
    "sentences": [],
    "sources": [
     22,
@@ -799,7 +800,7 @@
   },
   "guest-lock": {
    "outcome": "Answered",
-   "seconds": 2,
+   "seconds": 1.8,
    "sentences": [
     {
      "text": "Konuk hesapları üç hatalı denemeden sonra 30 dakika kilitlenir.",
@@ -825,7 +826,7 @@
   },
   "guest-valid": {
    "outcome": "Answered",
-   "seconds": 1.3,
+   "seconds": 1.2,
    "sentences": [
     {
      "text": "A guest account is valid for 7 days.",
@@ -845,7 +846,7 @@
   },
   "backup-time": {
    "outcome": "Answered",
-   "seconds": 1.4,
+   "seconds": 2.1,
    "sentences": [
     {
      "text": "Tam yedek her gece 02:30'da alınır.",
@@ -865,7 +866,7 @@
   },
   "backup-kept": {
    "outcome": "Answered",
-   "seconds": 1.5,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "Backups of orders-db are kept for 35 days.",
@@ -885,7 +886,7 @@
   },
   "data-loss": {
    "outcome": "Answered",
-   "seconds": 2.1,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "Bir arızada en fazla 15 dakikalık sipariş verisi kaybedilir.",
@@ -905,7 +906,7 @@
   },
   "restore-test": {
    "outcome": "Answered",
-   "seconds": 1.7,
+   "seconds": 1.8,
    "sentences": [
     {
      "text": "Restoring orders-db is tested every three months.",
@@ -925,7 +926,7 @@
   },
   "billing-alert": {
    "outcome": "Answered",
-   "seconds": 1.5,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "The billing-db alert fires at 60 connections in use.",
@@ -945,7 +946,7 @@
   },
   "billing-pool": {
    "outcome": "Answered",
-   "seconds": 2,
+   "seconds": 1.8,
    "sentences": [
     {
      "text": "Her billing-api örneği için havuzda 20 bağlantı vardır.",
@@ -971,7 +972,7 @@
   },
   "billing-raise": {
    "outcome": "Answered",
-   "seconds": 1.3,
+   "seconds": 1,
    "sentences": [
     {
      "text": "Ask the database team.",
@@ -1043,7 +1044,7 @@
   },
   "shift-change": {
    "outcome": "Answered",
-   "seconds": 1.3,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "Nöbet her Pazartesi 09:00'da değişir.",
@@ -1062,7 +1063,7 @@
   },
   "dead-letter": {
    "outcome": "Answered",
-   "seconds": 1.3,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "A message moves to the dead letter queue after five failed attempts.",
@@ -1082,7 +1083,7 @@
   },
   "dead-letter-kept": {
    "outcome": "Answered",
-   "seconds": 1.6,
+   "seconds": 1.7,
    "sentences": [
     {
      "text": "İşlenemeyen mesajlar ölü kutu kuyruğuna (dead letter queue) taşınır ve orada 14 gün saklanır.",
@@ -1102,7 +1103,7 @@
   },
   "replay-speed": {
    "outcome": "Answered",
-   "seconds": 1.6,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "Sipariş mesajları saniyede en fazla 20 adet ile yeniden işletilebilir.",
@@ -1122,7 +1123,7 @@
   },
   "queue-alert": {
    "outcome": "Answered",
-   "seconds": 1.3,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "An alert fires when more than 10,000 messages wait.",
@@ -1182,7 +1183,7 @@
   },
   "internal-access": {
    "outcome": "Answered",
-   "seconds": 1.2,
+   "seconds": 1.5,
    "sentences": [
     {
      "text": "The security team approves access to the internal certificate authority.",
@@ -1201,7 +1202,7 @@
   },
   "duplicate-orders": {
    "outcome": "Answered",
-   "seconds": 1.5,
+   "seconds": 1.6,
    "sentences": [
     {
      "text": "İkinci bir siparişin oluşmasını önlemek için tüketici mesajı sipariş numarasına göre tanır.",
@@ -1221,7 +1222,7 @@
   },
   "guest-approval": {
    "outcome": "Answered",
-   "seconds": 1.1,
+   "seconds": 1.4,
    "sentences": [
     {
      "text": "Konuk hesabını, konuğu davet eden çalışanın yöneticisi onaylar.",
@@ -1241,7 +1242,7 @@
   },
   "access-time": {
    "outcome": "Answered",
-   "seconds": 1.3,
+   "seconds": 1.7,
    "sentences": [
     {
      "text": "Access to the internal certificate authority is granted for a maximum of 8 hours.",
@@ -1261,7 +1262,7 @@
   },
   "no-backup-city": {
    "outcome": "NotKnown",
-   "seconds": 1.5,
+   "seconds": 1.9,
    "sentences": [],
    "sources": [
     11,
@@ -1274,7 +1275,7 @@
   },
   "no-backup-size": {
    "outcome": "Answered",
-   "seconds": 1.9,
+   "seconds": 2.1,
    "sentences": [
     {
      "text": "A full backup of the orders database is taken every night at 02:30.",
@@ -1300,7 +1301,7 @@
   },
   "no-guest-price": {
    "outcome": "NotKnown",
-   "seconds": 1.3,
+   "seconds": 2.2,
    "sentences": [],
    "sources": [
     12,
@@ -1313,7 +1314,7 @@
   },
   "no-team-manager": {
    "outcome": "NotKnown",
-   "seconds": 0.6,
+   "seconds": 1.1,
    "sentences": [],
    "sources": [
     27,
@@ -1322,7 +1323,7 @@
   },
   "no-database-version": {
    "outcome": "NotKnown",
-   "seconds": 1.7,
+   "seconds": 2,
    "sentences": [],
    "sources": [
     17,
@@ -1335,7 +1336,7 @@
   },
   "no-rotation-size": {
    "outcome": "NotKnown",
-   "seconds": 0.9,
+   "seconds": 1,
    "sentences": [],
    "sources": [
     4,
@@ -1348,7 +1349,7 @@
   },
   "no-on-call-pay": {
    "outcome": "NotKnown",
-   "seconds": 1.3,
+   "seconds": 1.5,
    "sentences": [],
    "sources": [
     28,
@@ -1357,7 +1358,7 @@
   },
   "no-broker": {
    "outcome": "NotKnown",
-   "seconds": 0.8,
+   "seconds": 1,
    "sentences": [],
    "sources": [
     21,
@@ -1369,7 +1370,7 @@
   },
   "no-last-month": {
    "outcome": "NotKnown",
-   "seconds": 1.4,
+   "seconds": 1.6,
    "sentences": [],
    "sources": [
     21,
@@ -1382,7 +1383,7 @@
   },
   "no-serial": {
    "outcome": "NotKnown",
-   "seconds": 1,
+   "seconds": 1.1,
    "sentences": [],
    "sources": [
     19,
